@@ -138,14 +138,32 @@ final class BluetoothService: NSObject, ObservableObject {
 
     /// Starts advertising and scanning. The first call creates the managers,
     /// which is what makes iOS show the Bluetooth permission prompt.
-    func start() {
-        wantsRunning = true
+    /// Creates the managers, which makes iOS show the Bluetooth permission prompt,
+    /// without starting to advertise or scan.
+    func requestPermission() {
         if central == nil {
             central = CBCentralManager(delegate: self, queue: nil)
         }
         if peripheralManager == nil {
             peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
         }
+    }
+
+    /// In the background iOS reports each nearby phone only once, so "not seen
+    /// for 30 seconds" stops meaning "gone". Peers are kept until the app is back.
+    var isBackground = false {
+        didSet {
+            guard oldValue, !isBackground else { return }
+            let now = Date()
+            for link in links.values {
+                link.lastSeen = now
+            }
+        }
+    }
+
+    func start() {
+        wantsRunning = true
+        requestPermission()
         if maintenanceTimer == nil {
             maintenanceTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 self?.maintain()
@@ -328,7 +346,7 @@ final class BluetoothService: NSObject, ObservableObject {
                 fail(link, reason: "connect timed out")
             }
 
-            if peripheral.state != .connected,
+            if !isBackground, peripheral.state != .connected,
                now.timeIntervalSince(link.lastSeen) > BluetoothService.peerTimeout {
                 if peripheral.state != .disconnected {
                     central.cancelPeripheralConnection(peripheral)

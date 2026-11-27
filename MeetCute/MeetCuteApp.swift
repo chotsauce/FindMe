@@ -49,6 +49,8 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 model.appMovedToBackground()
+            } else if phase == .active {
+                model.appBecameActive()
             }
         }
     }

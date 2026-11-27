@@ -50,10 +50,21 @@ struct HomeView: View {
                 }
             }
 
+            if !model.isOpen {
+                Section {
+                    Label("Turns itself off after two hours.", systemImage: "clock")
+                    Label("People nearby see \"\(model.profile?.firstName ?? "")\" and nothing else.", systemImage: "person")
+                    Label("You can pocket your phone. You get a notification if someone waves.", systemImage: "bell")
+                } header: {
+                    Text("When it is on")
+                }
+                .font(.subheadline)
+            }
+
             if model.isOpen {
                 Section("Nearby") {
                     if model.people.isEmpty {
-                        Text("Nobody compatible in range yet. Keep the app open.")
+                        Text("Nobody compatible in range yet.")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(model.people) { person in

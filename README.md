@@ -6,7 +6,7 @@ MeetCute lets two people who are both "open to a meet cute" find each other: Blu
 
 ## The flow
 
-1. **Profile.** I am a woman/man, interested in women/men, plus a short bio.
+1. **Onboarding.** Welcome, how it works, first name, "I am a ... looking for ...", short bio, ground rules with the 18+ confirmation, then a permission primer.
 2. **Toggle.** "Open to a meet cute".
 3. **Nearby.** First names of compatible people in range.
 4. **Wave / wave back.** A mutual wave connects the two phones. Nothing else is shared yet.
@@ -15,6 +15,17 @@ MeetCute lets two people who are both "open to a meet cute" find each other: Blu
    - **Swap live selfies.** Each person takes a selfie on the spot. The front (TrueDepth / Face ID) camera must be tracking a real three-dimensional face or the shutter stays disabled. The other person's selfie can only be opened after yours has been sent, is shown once for 10 seconds, and is never written to disk. If a screenshot or screen recording happens while it is on screen, the person in the photo gets an alert.
    - **Meet now.** Works without swapping anything, so the first look can be in person.
 6. **Finding.** Distance and arrow until either person taps End.
+
+### With the phone in a pocket
+
+The app declares the two Bluetooth background modes, so iOS keeps it advertising and listening after you lock the phone or switch apps, and wakes it when something arrives. It then posts a local notification (no server, no push): someone compatible is nearby, someone waved, both waved, a request to swap or meet, a selfie arrived, the other person left, or the toggle expired.
+
+Limits to expect, all of which need checking on the two phones:
+
+- Finding and selfies need the app open. If a meet is agreed while your phone is away, the notification asks you to open the app and finding starts then.
+- Background Bluetooth is slower and less reliable than foreground, especially when **both** phones are locked. Discovery can take much longer than 10 seconds.
+- If the app is force-quit from the app switcher, nothing runs until it is opened again.
+- The two-hour limit still holds: iOS does not run timers while the app is suspended, so the expiry is also checked every time Bluetooth wakes the app, and an expired phone refuses to hand out its ID or profile.
 
 The full spec is in [docs/MEETCUTE_HANDOFF.md](docs/MEETCUTE_HANDOFF.md).
 
@@ -37,7 +48,7 @@ The full spec is in [docs/MEETCUTE_HANDOFF.md](docs/MEETCUTE_HANDOFF.md).
 6. The first launch is blocked. On the phone: Settings, General, VPN & Device Management, tap your Apple ID, tap **Trust**. Press Run again.
 7. Repeat steps 4 to 6 for the second iPhone. Give it a different first name and a profile that is compatible with the first one.
 
-When the toggle is first turned on, allow Bluetooth. When the first finding session starts, allow Nearby Interaction.
+On the last onboarding screen, allow Bluetooth and notifications. Nearby Interaction is asked for at the first finding session, and the camera at the first live selfie.
 
 ### Trying it without phones
 
@@ -47,7 +58,7 @@ Unit tests (matching rule, rotating ID, message chunking, signal smoothing): Pro
 
 ## Test plan
 
-Phones are A and B. Keep both apps open and in the foreground.
+Phones are A and B. Keep both apps open and in the foreground unless the scenario says to lock one.
 
 | # | Scenario | Steps | Pass when |
 | --- | --- | --- | --- |
@@ -65,6 +76,10 @@ Phones are A and B. Keep both apps open and in the foreground.
 | 12 | Selfie swap | Both agree, both take a selfie | Shutter only enables with a real face in view; each can view the other's once for 10 s; it cannot be reopened |
 | 13 | Screenshot alert | B takes a screenshot while A's selfie is on screen | A sees an alert naming B |
 | 14 | Selfie orientation | Look at the selfie received in 12 | Upright and not mirrored (tell me if it is rotated) |
+| 15 | Pocket: wave | B locks the phone with the toggle on, A waves | B gets a "waved at you" notification |
+| 16 | Pocket: nearby | A locks the phone with the toggle on, then B turns its toggle on | A gets an "is nearby" notification (note how long it takes) |
+| 17 | Both pocketed | Both toggles on, both phones locked, then walk into range | Record whether either phone notifies, and after how long |
+| 18 | Pocket: expiry | Debug: 2-minute timer, toggle on, lock A for 3 min, B looks at its list | A is not listed, or drops off as soon as B's phone tries to read it |
 
 If something fails, open Settings, Debug panel on both phones and use **Share log**.
 
@@ -85,6 +100,7 @@ Things to expect:
 | `ProfileResolver.swift` | `ProfileResolver` protocol and `LocalResolver`. A server-backed resolver can replace it without touching the views |
 | `Connection.swift` | The connected stage: the request / accept / lapse rules for bio, selfie and meet |
 | `SelfieCamera.swift` | Live selfie capture with the TrueDepth real-face check |
+| `Notifier.swift` | Local notifications when the app is in the background |
 | `FindingService.swift` | Nearby Interaction session |
 | `AppModel.swift` | Toggle, timer, Nearby list, wave rules, demo mode |
 | `Views/` | Onboarding, Home, PersonSheet, Connected (with selfie capture and viewer), Finding, Settings, DebugPanel |

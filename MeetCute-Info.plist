@@ -6,6 +6,11 @@
 	<string>MeetCute uses Bluetooth to find people nearby who are also open to meeting.</string>
 	<key>NSNearbyInteractionUsageDescription</key>
 	<string>MeetCute uses Nearby Interaction to guide you to someone after you both wave.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>bluetooth-peripheral</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>MeetCute uses the front camera for a live selfie when you and someone else both agree to swap, and optionally to help point you toward them. No images are saved.</string>
 </dict>

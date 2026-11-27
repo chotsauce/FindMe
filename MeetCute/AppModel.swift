@@ -37,6 +37,7 @@ final class AppModel: ObservableObject {
 
     let bluetooth = BluetoothService()
     let finder = FindingService()
+    let notifier = Notifier()
 
     private enum Keys {
         static let shortRotation = "debug.shortRotation"
@@ -56,6 +57,10 @@ final class AppModel: ObservableObject {
     private var timer: Timer?
     private var unresolved: [(message: HandshakeMessage, receivedAt: Date)] = []
     private var lastForcedRefresh = Date.distantPast
+    private var isForeground = true
+    /// A meet was agreed while the app was in the background; finding starts when it is opened.
+    private var deferredFindingPeer: UUID?
+    private var stashedPeerToken: (received: Bool, token: Data?) = (false, nil)
     private lazy var resolver: ProfileResolver = LocalResolver(
         profileData: { [weak self] id in self?.bluetooth.cachedProfileData(for: id) },
         me: { [weak self] in self?.profile }
@@ -74,18 +79,23 @@ final class AppModel: ObservableObject {
         #endif
         let arguments = ProcessInfo.processInfo.arguments
         if let flag = arguments.firstIndex(of: "-screenshot"), flag + 1 < arguments.count {
-            screenshotScene = arguments[flag + 1]
+            let scene = arguments[flag + 1]
+            screenshotScene = scene
             demoMode = true
-            profile = screenshotScene == "onboarding"
+            profile = scene.hasPrefix("onboarding")
                 ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man], bio: AppModel.demoBios[0])
         } else {
             screenshotScene = nil
             profile = ProfileStore.load(from: defaults)
         }
 
-        bluetooth.currentID = { [weak self] in self?.currentRotatingID }
+        bluetooth.currentID = { [weak self] in
+            // A read can wake the app after the timer ran out in the background.
+            guard let self, !self.expireIfNeeded() else { return nil }
+            return self.currentRotatingID
+        }
         bluetooth.profilePayload = { [weak self] in
-            guard let profile = self?.profile else { return nil }
+            guard let self, !self.expireIfNeeded(), let profile = self.profile else { return nil }
             // The bio is never part of what nearby phones can read.
             return try? JSONEncoder().encode(profile.publicCopy)
         }
@@ -137,6 +147,7 @@ final class AppModel: ObservableObject {
             lastWindow = currentWindow
             isOpen = true
             notice = nil
+            notifier.requestPermission()
             debugLog("Toggle on for \(Int(duration / 60)) min" + (sessionIsDemo ? " (demo mode)" : ""))
 
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -173,10 +184,7 @@ final class AppModel: ObservableObject {
         let now = Date()
         guard let session else { return }
 
-        if now >= session.expiresAt {
-            debugLog("Timer expired")
-            setOpen(false)
-            notice = "Your toggle turned itself off."
+        if expireIfNeeded() {
             return
         }
 
@@ -202,7 +210,43 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Turns the toggle off if its time is up. The one-second timer does not run
+    /// while iOS has the app suspended, so this is also checked whenever Bluetooth wakes it.
+    @discardableResult
+    private func expireIfNeeded() -> Bool {
+        guard let session, Date() >= session.expiresAt else { return false }
+        debugLog("Timer expired")
+        setOpen(false)
+        notice = "Your toggle turned itself off."
+        notifyIfAway("MeetCute turned itself off", "Your two hours are up. Nobody can see you now.")
+        return true
+    }
+
+    /// Bluetooth and notification prompts, asked from the last onboarding screen.
+    func requestStartupPermissions(completion: @escaping () -> Void) {
+        bluetooth.requestPermission()
+        notifier.requestPermission(completion: completion)
+    }
+
+    private func notifyIfAway(_ title: String, _ body: String) {
+        guard !isForeground, screenshotScene == nil else { return }
+        notifier.post(title: title, body: body)
+    }
+
+    func appBecameActive() {
+        isForeground = true
+        bluetooth.isBackground = false
+        notifier.clear()
+        expireIfNeeded()
+        if let id = deferredFindingPeer {
+            deferredFindingPeer = nil
+            startFinding(with: id)
+        }
+    }
+
     func appMovedToBackground() {
+        isForeground = false
+        bluetooth.isBackground = true
         // A selfie that is on screen must not survive in the app switcher or in memory.
         finishViewingSelfie()
         // Phone-to-phone UWB ranging stops in the background, so end cleanly.
@@ -320,6 +364,7 @@ final class AppModel: ObservableObject {
         notice = nil
         bluetooth.setKeepOpen(true, for: id)
         debugLog("Connected with \(person.firstName)")
+        notifyIfAway("\(person.firstName) and you both waved", "Open MeetCute to swap bios, swap selfies or meet.")
     }
 
     /// Ask for, or agree to, a bio swap, selfie swap or meet.
@@ -372,10 +417,34 @@ final class AppModel: ObservableObject {
         switch kind {
         case .bio:
             send(.bio, to: id, text: profile?.bio ?? "")
+            notifyIfAway("\(current.firstName) agreed to swap bios", "Open MeetCute to read it.")
         case .photo:
-            break // Each person now takes a live selfie.
+            // Each person now takes a live selfie.
+            notifyIfAway("\(current.firstName) agreed to swap selfies", "Open MeetCute to take yours.")
         case .meet:
-            startFinding(with: id)
+            if isForeground {
+                startFinding(with: id)
+            } else {
+                // Ultra Wideband only works with the app open.
+                deferredFindingPeer = id
+                notifyIfAway("\(current.firstName) wants to meet now", "Open MeetCute to be guided to each other.")
+            }
+        }
+    }
+
+    /// Notify about a request that just arrived, if the app is in the background.
+    private func notifyRequest(_ kind: ExchangeKind) {
+        guard let current = connection else { return }
+        let name = current.firstName
+        switch kind {
+        case .bio where current.bio.phase == .requestedByThem:
+            notifyIfAway("\(name) would like to swap bios", "Open MeetCute to answer.")
+        case .photo where current.photo.phase == .requestedByThem:
+            notifyIfAway("\(name) would like to swap live selfies", "Open MeetCute to answer.")
+        case .meet where current.meet.phase == .requestedByThem:
+            notifyIfAway("\(name) would like to meet now", "Open MeetCute to answer.")
+        default:
+            break
         }
     }
 
@@ -412,6 +481,8 @@ final class AppModel: ObservableObject {
     private func closeConnection(notice newNotice: String?) {
         guard let current = connection else { return }
         connection = nil
+        deferredFindingPeer = nil
+        stashedPeerToken = (false, nil)
         bluetooth.setKeepOpen(false, for: current.peerID)
         if let newNotice {
             notice = newNotice
@@ -433,6 +504,10 @@ final class AppModel: ObservableObject {
         finder.cameraAssistance = cameraAssistance
         let token = finder.start()
         send(.uwbToken, to: id, token: token)
+        if stashedPeerToken.received {
+            finder.receivePeerToken(stashedPeerToken.token)
+            stashedPeerToken = (false, nil)
+        }
     }
 
     func endFinding(notifyPeer: Bool = true, notice newNotice: String? = nil) {
@@ -449,6 +524,9 @@ final class AppModel: ObservableObject {
     // MARK: - Bluetooth events
 
     private func handle(_ event: BluetoothEvent) {
+        if expireIfNeeded() {
+            return
+        }
         switch event {
         case .peerRead(let handle):
             resolve(handle)
@@ -528,6 +606,9 @@ final class AppModel: ObservableObject {
                 lastSeen: Date()
             ))
             debugLog("\(profile.firstName) is nearby")
+            if !isBusy {
+                notifyIfAway("\(profile.firstName) is nearby", "They are open to a meet cute too. Open MeetCute to wave.")
+            }
         }
 
         // Messages that arrived before we knew this ID can be handled now.
@@ -583,6 +664,9 @@ final class AppModel: ObservableObject {
                 return
             }
             waves[id] = Wave(peerID: id, direction: .received, state: .pending, createdAt: Date())
+            if !isBusy {
+                notifyIfAway("\(sender.firstName) waved at you", "Open MeetCute to wave back.")
+            }
 
         case .waveBack:
             guard !isBusy, let wave = waves[id],
@@ -600,6 +684,7 @@ final class AppModel: ObservableObject {
         case .bioRequest:
             guard isConnectedPeer else { return }
             update(.bio) { $0.remoteRequest() }
+            notifyRequest(.bio)
         case .bioAccept:
             guard isConnectedPeer else { return }
             update(.bio) { $0.remoteAccept() }
@@ -610,6 +695,7 @@ final class AppModel: ObservableObject {
         case .photoRequest:
             guard isConnectedPeer else { return }
             update(.photo) { $0.remoteRequest() }
+            notifyRequest(.photo)
         case .photoAccept:
             guard isConnectedPeer else { return }
             update(.photo) { $0.remoteAccept() }
@@ -618,6 +704,7 @@ final class AppModel: ObservableObject {
                   let photo = message.photo, photo.count <= Connection.maxSelfieBytes
             else { return }
             connection?.theirSelfie = photo
+            notifyIfAway("\(sender.firstName)'s selfie has arrived", "Open MeetCute to view it once.")
         case .screenshot:
             guard isConnectedPeer else { return }
             alertMessage = "\(sender.firstName) took a screenshot or screen recording while your selfie was on their screen."
@@ -625,6 +712,7 @@ final class AppModel: ObservableObject {
         case .meetRequest:
             guard isConnectedPeer else { return }
             update(.meet) { $0.remoteRequest() }
+            notifyRequest(.meet)
         case .meetAccept:
             guard isConnectedPeer else { return }
             update(.meet) { $0.remoteAccept() }
@@ -636,8 +724,13 @@ final class AppModel: ObservableObject {
             } else {
                 closeConnection(notice: "\(sender.firstName) left.")
             }
+            notifyIfAway("\(sender.firstName) left", "The connection has ended.")
 
         case .uwbToken:
+            if finding == nil, deferredFindingPeer == id {
+                stashedPeerToken = (true, message.token)
+                return
+            }
             guard finding?.peerID == id else { return }
             finder.receivePeerToken(message.token)
 
