@@ -86,14 +86,7 @@ struct OnboardingView: View {
         OnboardingPage(progress: nil, onBack: back) {
             VStack(alignment: .leading, spacing: 26) {
                 StepTitle("How it works")
-                NumberedPoint(number: 1, title: "Turn it on when you are out",
-                              detail: "You are only visible while your toggle is on. It turns itself off after two hours.")
-                NumberedPoint(number: 2, title: "See first names nearby",
-                              detail: "Only people you are looking for, who are also looking for someone like you.")
-                NumberedPoint(number: 3, title: "Wave",
-                              detail: "If they wave back, you are connected. If they do not, nobody is told anything.")
-                NumberedPoint(number: 4, title: "Share as much as you like, then meet",
-                              detail: "Swap bios, swap a live selfie, or skip both and see each other for the first time in person.")
+                HowItWorksSteps()
             }
         } footer: {
             PrimaryButton(title: "Set up my profile") { go(.name) }
@@ -208,14 +201,7 @@ struct OnboardingView: View {
         OnboardingPage(progress: step.progress, onBack: back) {
             VStack(alignment: .leading, spacing: 20) {
                 StepTitle("How this stays comfortable")
-                RulePoint(icon: "speaker.slash", title: "\"Not now\" is always silent",
-                          detail: "Nobody is told when you pass on a wave or a request. It just looks like no answer.")
-                RulePoint(icon: "arrow.left.arrow.right", title: "You share in step",
-                          detail: "Bios and selfies only swap when you both agree, and both go at the same moment.")
-                RulePoint(icon: "camera", title: "Selfies are live and they vanish",
-                          detail: "Taken on the spot, shown once for ten seconds, never saved. You are told if someone takes a screenshot.")
-                RulePoint(icon: "clock", title: "You are only visible when you choose",
-                          detail: "Off by default, and it switches itself off after two hours.")
+                GroundRules()
             }
         } footer: {
             Toggle("I am 18 or older", isOn: $isAdult)
@@ -427,7 +413,7 @@ private struct PromptChip: View {
     }
 }
 
-private struct NumberedPoint: View {
+struct NumberedPoint: View {
     let number: Int
     let title: String
     let detail: String
@@ -451,7 +437,7 @@ private struct NumberedPoint: View {
     }
 }
 
-private struct RulePoint: View {
+struct RulePoint: View {
     let icon: String
     let title: String
     let detail: String
@@ -470,6 +456,37 @@ private struct RulePoint: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// The four steps, shared by onboarding and the recap in Settings.
+struct HowItWorksSteps: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            NumberedPoint(number: 1, title: "Turn it on when you are out",
+                          detail: "You are only visible while your toggle is on. It turns itself off after two hours.")
+            NumberedPoint(number: 2, title: "See first names nearby",
+                          detail: "Only people you are looking for, who are also looking for someone like you.")
+            NumberedPoint(number: 3, title: "Wave",
+                          detail: "If they wave back, you are connected. If they do not, nobody is told anything.")
+            NumberedPoint(number: 4, title: "Share as much as you like, then meet",
+                          detail: "Swap bios, swap a live selfie, or skip both and see each other for the first time in person.")
+        }
+    }
+}
+
+struct GroundRules: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            RulePoint(icon: "speaker.slash", title: "\"Not now\" is always silent",
+                      detail: "Nobody is told when you pass on a wave or a request. It just looks like no answer.")
+            RulePoint(icon: "arrow.left.arrow.right", title: "You share in step",
+                      detail: "Bios and selfies only swap when you both agree, and both go at the same moment.")
+            RulePoint(icon: "camera", title: "Selfies are live and they vanish",
+                      detail: "Taken on the spot, shown once for ten seconds, never saved. You are told if someone takes a screenshot.")
+            RulePoint(icon: "clock", title: "You are only visible when you choose",
+                      detail: "Off by default, and it switches itself off after two hours.")
         }
     }
 }

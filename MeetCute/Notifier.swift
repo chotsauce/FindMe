@@ -12,6 +12,16 @@ final class Notifier {
         }
     }
 
+    /// Whether iOS itself is blocking notifications for the app.
+    func checkBlocked(completion: @escaping (Bool) -> Void) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let blocked = settings.authorizationStatus == .denied
+            DispatchQueue.main.async {
+                completion(blocked)
+            }
+        }
+    }
+
     func post(title: String, body: String) {
         let content = UNMutableNotificationContent()
         content.title = title

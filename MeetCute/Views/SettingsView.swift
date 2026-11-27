@@ -3,6 +3,9 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @State private var confirmingReset = false
+    @State private var notificationsBlocked = false
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Form {
@@ -24,6 +27,33 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Notifications", isOn: $model.notificationsEnabled)
+                if notificationsBlocked, model.notificationsEnabled {
+                    Label("Notifications are turned off for MeetCute in iPhone Settings.", systemImage: "bell.slash")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
+            } footer: {
+                Text("While your toggle is on and your phone is put away, you are told when someone compatible is nearby, waves, or answers you.")
+            }
+
+            Section {
+                NavigationLink("How it works") {
+                    HowItWorksView()
+                }
+            }
+
+            Section {
+                Button("Open iPhone Settings for MeetCute") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+            } footer: {
+                Text("Bluetooth, notifications, camera and Nearby Interaction permissions are changed there.")
+            }
+
+            Section {
                 NavigationLink("Debug panel") {
                     DebugPanelView(bluetooth: model.bluetooth, finder: model.finder)
                 }
@@ -39,11 +69,39 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Re-check on return from iPhone Settings.
+            if phase == .active {
+                model.notifier.checkBlocked { notificationsBlocked = $0 }
+            }
+        }
+        .onChange(of: model.notificationsEnabled) { _, _ in
+            model.notifier.checkBlocked { notificationsBlocked = $0 }
+        }
         .confirmationDialog("Delete your profile and start again?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Reset everything", role: .destructive) {
                 model.resetEverything()
             }
         }
+    }
+}
+
+/// The onboarding explanation, available again from Settings.
+struct HowItWorksView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                HowItWorksSteps()
+                Divider()
+                Text("How this stays comfortable")
+                    .font(.title3.weight(.bold))
+                GroundRules()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(24)
+        }
+        .navigationTitle("How it works")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

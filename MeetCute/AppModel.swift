@@ -34,6 +34,15 @@ final class AppModel: ObservableObject {
     @Published var shortTimer: Bool { didSet { defaults.set(shortTimer, forKey: Keys.shortTimer) } }
     @Published var cameraAssistance: Bool { didSet { defaults.set(cameraAssistance, forKey: Keys.cameraAssistance) } }
     @Published var demoMode: Bool { didSet { defaults.set(demoMode, forKey: Keys.demoMode) } }
+    /// The in-app notifications switch. iOS has its own permission on top of this.
+    @Published var notificationsEnabled: Bool {
+        didSet {
+            defaults.set(notificationsEnabled, forKey: Keys.notificationsEnabled)
+            if notificationsEnabled {
+                notifier.requestPermission()
+            }
+        }
+    }
 
     let bluetooth = BluetoothService()
     let finder = FindingService()
@@ -44,6 +53,7 @@ final class AppModel: ObservableObject {
         static let shortTimer = "debug.shortTimer"
         static let cameraAssistance = "debug.cameraAssistance"
         static let demoMode = "debug.demoMode"
+        static let notificationsEnabled = "notificationsEnabled"
     }
 
     /// Set by the `-screenshot <scene>` launch argument. Puts the app straight into
@@ -71,6 +81,7 @@ final class AppModel: ObservableObject {
         shortRotation = defaults.bool(forKey: Keys.shortRotation)
         shortTimer = defaults.bool(forKey: Keys.shortTimer)
         cameraAssistance = defaults.bool(forKey: Keys.cameraAssistance)
+        notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
         #if targetEnvironment(simulator)
         // The Simulator has no Bluetooth, so default to fake people there.
         demoMode = defaults.object(forKey: Keys.demoMode) as? Bool ?? true
@@ -126,6 +137,7 @@ final class AppModel: ObservableObject {
         shortRotation = false
         shortTimer = false
         cameraAssistance = false
+        notificationsEnabled = true
         #if !targetEnvironment(simulator)
         demoMode = false
         #endif
@@ -147,7 +159,9 @@ final class AppModel: ObservableObject {
             lastWindow = currentWindow
             isOpen = true
             notice = nil
-            notifier.requestPermission()
+            if notificationsEnabled {
+                notifier.requestPermission()
+            }
             debugLog("Toggle on for \(Int(duration / 60)) min" + (sessionIsDemo ? " (demo mode)" : ""))
 
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -229,7 +243,7 @@ final class AppModel: ObservableObject {
     }
 
     private func notifyIfAway(_ title: String, _ body: String) {
-        guard !isForeground, screenshotScene == nil else { return }
+        guard notificationsEnabled, !isForeground, screenshotScene == nil else { return }
         notifier.post(title: title, body: body)
     }
 
