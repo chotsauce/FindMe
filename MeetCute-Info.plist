@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>MeetCute uses Bluetooth to find people nearby who are also open to meeting.</string>
+	<key>NSNearbyInteractionUsageDescription</key>
+	<string>MeetCute uses Nearby Interaction to guide you to someone after you both wave.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera helps point you toward the other person. No images are saved.</string>
+</dict>
+</plist>
