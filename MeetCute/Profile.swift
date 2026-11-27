@@ -3,7 +3,6 @@ import Foundation
 enum Gender: String, Codable, CaseIterable, Identifiable, Hashable {
     case woman
     case man
-    case nonbinary
 
     var id: String { rawValue }
 
@@ -11,7 +10,6 @@ enum Gender: String, Codable, CaseIterable, Identifiable, Hashable {
         switch self {
         case .woman: return "Woman"
         case .man: return "Man"
-        case .nonbinary: return "Non-binary"
         }
     }
 
@@ -19,7 +17,6 @@ enum Gender: String, Codable, CaseIterable, Identifiable, Hashable {
         switch self {
         case .woman: return "Women"
         case .man: return "Men"
-        case .nonbinary: return "Non-binary people"
         }
     }
 }

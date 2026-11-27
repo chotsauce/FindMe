@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
             screenshotScene = arguments[flag + 1]
             demoMode = true
             profile = screenshotScene == "onboarding"
-                ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man, .nonbinary])
+                ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man])
         } else {
             screenshotScene = nil
             profile = ProfileStore.load(from: defaults)
@@ -463,9 +463,8 @@ final class AppModel: ObservableObject {
     private func startDemo() {
         guard let me = profile else { return }
         let names: [Gender: [String]] = [
-            .woman: ["Maya", "Elena"],
-            .man: ["Sam", "Theo"],
-            .nonbinary: ["Riley", "Quinn"],
+            .woman: ["Maya", "Elena", "Nora"],
+            .man: ["Sam", "Theo", "Leo"],
         ]
         var fakes: [NearbyPerson] = []
         let signal: [Double] = [-52, -71, -86]

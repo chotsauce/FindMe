@@ -9,7 +9,7 @@ final class CompatibilityTests: XCTestCase {
 
     func testMutualInterestIsCompatible() {
         XCTAssertTrue(isCompatible(profile(.woman, [.man]), profile(.man, [.woman])))
-        XCTAssertTrue(isCompatible(profile(.woman, [.woman, .nonbinary]), profile(.nonbinary, [.woman, .man])))
+        XCTAssertTrue(isCompatible(profile(.woman, [.woman, .man]), profile(.woman, [.woman])))
     }
 
     func testOneWayInterestIsNotCompatible() {
@@ -33,7 +33,7 @@ final class CompatibilityTests: XCTestCase {
     }
 
     func testProfileSurvivesJSONRoundTrip() throws {
-        let original = profile(.nonbinary, [.woman, .man])
+        let original = profile(.man, [.woman, .man])
         let data = try JSONEncoder().encode(original)
         XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: data), original)
     }

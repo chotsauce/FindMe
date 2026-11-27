@@ -66,7 +66,7 @@ A settings screen holds profile editing, a "reset everything" button, and the de
 | Type | Fields | Stored |
 | --- | --- | --- |
 | `Profile` | `firstName: String`, `gender: Gender`, `interestedIn: Set<Gender>` | On device |
-| `Gender` | `woman`, `man`, `nonbinary` | Enum |
+| `Gender` | `woman`, `man` | Enum |
 | `Session` | `key` (32 random bytes), `startedAt`, `expiresAt` | Memory only; created at toggle on, wiped at toggle off |
 | `NearbyPerson` | `rotatingID`, `firstName`, `gender`, `interestedIn`, `rssi`, `lastSeen` | Memory only; dropped 30 s after last seen |
 | `Wave` | `peerID`, `direction` (sent or received), `state` (pending, accepted, declined) | Memory only |
