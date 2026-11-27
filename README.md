@@ -2,7 +2,19 @@
 
 > **Prototype. Do not distribute.** While the toggle is on, this build lets any nearby Bluetooth device read your first name, gender and "interested in". It is for the owner's own two test phones only.
 
-MeetCute lets two people who are both "open to a meet cute" find each other: Bluetooth LE discovers who is nearby, a two-way filter on gender and "interested in" decides who is listed, and after both people wave, Ultra Wideband (Nearby Interaction) shows each phone a distance and an arrow to the other.
+MeetCute lets two people who are both "open to a meet cute" find each other: Bluetooth LE discovers who is nearby, a two-way filter on gender and "interested in" decides who is listed, and after both people wave they can swap short bios, swap live selfies, or simply agree to meet. When both agree to meet, Ultra Wideband (Nearby Interaction) shows each phone a distance and an arrow to the other.
+
+## The flow
+
+1. **Profile.** I am a woman/man, interested in women/men, plus a short bio.
+2. **Toggle.** "Open to a meet cute".
+3. **Nearby.** First names of compatible people in range.
+4. **Wave / wave back.** A mutual wave connects the two phones. Nothing else is shared yet.
+5. **Connected.** Either person can ask for any of these; each only happens if the other agrees, and "Not now" is silent:
+   - **Swap bios.** Both bios are sent at the same moment.
+   - **Swap live selfies.** Each person takes a selfie on the spot. The front (TrueDepth / Face ID) camera must be tracking a real three-dimensional face or the shutter stays disabled. The other person's selfie can only be opened after yours has been sent, is shown once for 10 seconds, and is never written to disk. If a screenshot or screen recording happens while it is on screen, the person in the photo gets an alert.
+   - **Meet now.** Works without swapping anything, so the first look can be in person.
+6. **Finding.** Distance and arrow until either person taps End.
 
 The full spec is in [docs/MEETCUTE_HANDOFF.md](docs/MEETCUTE_HANDOFF.md).
 
@@ -43,11 +55,16 @@ Phones are A and B. Keep both apps open and in the foreground.
 | 2 | Toggle off | A turns the toggle off | A leaves B's list within 30 s |
 | 3 | Filter | A's "interested in" excludes B's gender | Neither lists the other |
 | 4 | One-way filter | A is interested in B's gender, B not in A's | Neither lists the other |
-| 5 | Mutual wave | A waves, B waves back | Both open the finding screen within 5 s |
+| 5 | Mutual wave | A waves, B waves back | Both open the connected screen within 5 s |
 | 6 | Decline | A waves, B taps "Not now" | A sees no change; A's "Waved" clears after 2 min |
-| 7 | Finding accuracy | Start 5 m apart, walk together | Distance falls steadily; under 0.5 m when phones touch |
+| 7 | Finding accuracy | Connected, A taps Meet now, B accepts, start 5 m apart, walk together | Both open finding; distance falls steadily; under 0.5 m when phones touch |
 | 8 | ID rotation | Debug: 60-second rotation, watch 3 min | ID changes each minute; B's row for A stays one row |
 | 9 | Auto-expire | Debug: 2-minute timer, then toggle on | Toggle turns off by itself; A leaves B's list |
+| 10 | Bio swap | Connected, A taps Swap bios, B accepts | Each phone shows the other's bio |
+| 11 | Silent "Not now" | Connected, A asks for anything, B taps Not now | A keeps seeing "Asked"; it clears after 2 min |
+| 12 | Selfie swap | Both agree, both take a selfie | Shutter only enables with a real face in view; each can view the other's once for 10 s; it cannot be reopened |
+| 13 | Screenshot alert | B takes a screenshot while A's selfie is on screen | A sees an alert naming B |
+| 14 | Selfie orientation | Look at the selfie received in 12 | Upright and not mirrored (tell me if it is rotated) |
 
 If something fails, open Settings, Debug panel on both phones and use **Share log**.
 
@@ -66,9 +83,11 @@ Things to expect:
 | `Handshake.swift` | Wave / waveBack / decline / uwbToken / end messages, chunking and reassembly |
 | `BluetoothService.swift` | Peripheral role (advertise, serve ID and Profile, receive handshake writes) and central role (scan, read, send) |
 | `ProfileResolver.swift` | `ProfileResolver` protocol and `LocalResolver`. A server-backed resolver can replace it without touching the views |
+| `Connection.swift` | The connected stage: the request / accept / lapse rules for bio, selfie and meet |
+| `SelfieCamera.swift` | Live selfie capture with the TrueDepth real-face check |
 | `FindingService.swift` | Nearby Interaction session |
 | `AppModel.swift` | Toggle, timer, Nearby list, wave rules, demo mode |
-| `Views/` | Onboarding, Home, PersonSheet, Finding, Settings, DebugPanel |
+| `Views/` | Onboarding, Home, PersonSheet, Connected (with selfie capture and viewer), Finding, Settings, DebugPanel |
 
 Design choices that the spec left open:
 
@@ -76,4 +95,7 @@ Design choices that the spec left open:
 - **Handshake is write-only.** The spec listed "write, notify", but with the rule above nothing is ever notified, so the characteristic does not offer it.
 - **The advertisement holds the service UUID only.** No local name, no profile data.
 - **Declines are silent.** The decliner's phone does send a `decline` message so the waver's phone can drop the connection, but the waver's screen keeps showing "Waved" until the 2-minute timeout, exactly as if nobody answered.
+- **The bio is never broadcast.** The Profile characteristic serves first name, gender and "interested in" only. The bio travels in a handshake message to one person after both agree.
+- **What "verified" means for a selfie.** The TrueDepth camera confirms a real 3D face is in front of the phone at capture time. It does not confirm identity, and iOS cannot block screenshots, only report them. The phone-to-phone messages are not end-to-end encrypted in this prototype.
+- **Selfies are small.** About 480 pixels wide and under 40 KB so they cross Bluetooth in a few seconds; a progress bar shows while sending.
 - **No UWB on one phone.** The finding screen still opens and shows the Bluetooth distance label with no arrow.

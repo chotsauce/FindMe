@@ -16,6 +16,8 @@ enum BluetoothEvent {
     case peerLost(peripheralID: UUID)
     case message(HandshakeMessage)
     case sendFailed(peripheralID: UUID, type: HandshakeMessage.Kind)
+    /// Progress of a message that needs many writes (a selfie). 1 means delivered.
+    case sendProgress(peripheralID: UUID, type: HandshakeMessage.Kind, fraction: Double)
     case stateChanged
 }
 
@@ -83,6 +85,7 @@ final class BluetoothService: NSObject, ObservableObject {
         var outbox: [Outgoing] = []
         var sending: Outgoing?
         var chunks: [Data] = []
+        var chunkTotal = 0
 
         var keepOpen = false
         var smoother = RSSISmoother()
@@ -268,13 +271,14 @@ final class BluetoothService: NSObject, ObservableObject {
 
         if link.sending == nil, !link.outbox.isEmpty, let handshake = link.handshakeCharacteristic {
             let next = link.outbox.removeFirst()
-            let maxChunk = min(peripheral.maximumWriteValueLength(for: .withoutResponse), 180)
+            let maxChunk = min(peripheral.maximumWriteValueLength(for: .withoutResponse), 500)
             nextMessageID &+= 1
             link.chunks = HandshakeChunker.split(next.payload, messageID: nextMessageID, maxChunkSize: maxChunk)
             if link.chunks.isEmpty {
                 onEvent?(.sendFailed(peripheralID: peripheral.identifier, type: next.type))
             } else {
                 link.sending = next
+                link.chunkTotal = link.chunks.count
                 peripheral.writeValue(link.chunks.removeFirst(), for: handshake, type: .withResponse)
             }
         }
@@ -552,10 +556,15 @@ extension BluetoothService: CBPeripheralDelegate {
             debugLog("Write of \(sending.type.rawValue) failed: \(error.localizedDescription)")
             onEvent?(.sendFailed(peripheralID: peripheral.identifier, type: sending.type))
         } else if !link.chunks.isEmpty, let handshake = link.handshakeCharacteristic {
+            if link.chunkTotal > 8 {
+                let fraction = 1 - Double(link.chunks.count) / Double(link.chunkTotal)
+                onEvent?(.sendProgress(peripheralID: peripheral.identifier, type: sending.type, fraction: fraction))
+            }
             peripheral.writeValue(link.chunks.removeFirst(), for: handshake, type: .withResponse)
             return
         } else {
             link.sending = nil
+            onEvent?(.sendProgress(peripheralID: peripheral.identifier, type: sending.type, fraction: 1))
             debugLog("Sent \(sending.type.rawValue) to \(shortName(link))")
         }
         advance(link)

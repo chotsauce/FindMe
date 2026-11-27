@@ -2,6 +2,8 @@
 
 This file carries over a planning conversation. Read all of it before writing code. The goal of this session is to build the prototype described below so the owner can run it on two iPhones from Xcode on a MacBook.
 
+> **Update since this handoff was written:** the non-binary option was removed, and a mutual wave now opens a "connected" stage (swap bios, swap live selfies, or meet) instead of going straight to finding. Photos and a bio are therefore in scope. The README describes the current flow.
+
 ## What the app is
 
 MeetCute (working name) lets people who are out in public turn on a toggle saying they are open to meeting someone. Other nearby people with the toggle on, who are a two-way match on gender and "interested in", see their first name. If both people wave, each phone shows a distance and direction arrow to the other.

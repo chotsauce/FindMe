@@ -10,7 +10,7 @@ struct SettingsView: View {
                 Label("Prototype. Do not distribute.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             } footer: {
-                Text("While your toggle is on, this build lets any nearby Bluetooth device read your first name, gender and who you are interested in. Use it only on your own test phones.")
+                Text("While your toggle is on, this build lets any nearby Bluetooth device read your first name, gender and who you are interested in (not your bio). Use it only on your own test phones.")
             }
 
             Section("Profile") {
@@ -53,25 +53,27 @@ struct EditProfileView: View {
     @State private var firstName: String
     @State private var gender: Gender
     @State private var interestedIn: Set<Gender>
+    @State private var bio: String
 
     init(profile: Profile) {
         _firstName = State(initialValue: profile.firstName)
         _gender = State(initialValue: profile.gender)
         _interestedIn = State(initialValue: profile.interestedIn)
+        _bio = State(initialValue: profile.bio)
     }
 
     var body: some View {
         Form {
-            ProfileFields(firstName: $firstName, gender: $gender, interestedIn: $interestedIn)
+            ProfileFields(firstName: $firstName, gender: $gender, interestedIn: $interestedIn, bio: $bio)
 
             Section {
                 Button("Save") {
-                    model.saveProfile(Profile(firstName: firstName, gender: gender, interestedIn: interestedIn))
+                    model.saveProfile(Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: bio))
                     dismiss()
                 }
-                .disabled(!ProfileFields.isValid(firstName: firstName, interestedIn: interestedIn))
+                .disabled(!ProfileFields.isValid(firstName: firstName, interestedIn: interestedIn, bio: bio))
             } footer: {
-                Text("Saving a change turns your toggle off.")
+                Text("Changing your name, gender or who you are interested in turns your toggle off.")
             }
         }
         .navigationTitle("Edit profile")

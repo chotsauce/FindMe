@@ -25,15 +25,41 @@ struct Profile: Codable, Equatable {
     var firstName: String
     var gender: Gender
     var interestedIn: Set<Gender>
+    /// Never broadcast. Sent to one person only after both agree to swap bios.
+    var bio: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case firstName, gender, interestedIn, bio
+    }
 
     static let maxNameLength = 30
+    static let maxBioLength = 200
 
     /// Trims and length-limits the name. Returns nil if the profile is unusable.
     /// Applied to our own profile on save and to every profile read from another phone.
     func sanitized() -> Profile? {
         let name = String(firstName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Profile.maxNameLength))
         guard !name.isEmpty, !interestedIn.isEmpty else { return nil }
-        return Profile(firstName: name, gender: gender, interestedIn: interestedIn)
+        return Profile(firstName: name, gender: gender, interestedIn: interestedIn, bio: Profile.cleanBio(bio))
+    }
+
+    static func cleanBio(_ text: String) -> String {
+        String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxBioLength))
+    }
+
+    /// What the Profile characteristic serves to nearby phones: everything except the bio.
+    var publicCopy: Profile {
+        Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: "")
+    }
+}
+
+extension Profile {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        firstName = try container.decode(String.self, forKey: .firstName)
+        gender = try container.decode(Gender.self, forKey: .gender)
+        interestedIn = try container.decode(Set<Gender>.self, forKey: .interestedIn)
+        bio = try container.decodeIfPresent(String.self, forKey: .bio) ?? ""
     }
 }
 

@@ -8,6 +8,18 @@ struct HandshakeMessage: Codable, Equatable {
         case wave
         case waveBack
         case decline
+        // After a mutual wave. A request that is not accepted simply gets no answer.
+        case bioRequest
+        case bioAccept
+        case bio
+        case photoRequest
+        case photoAccept
+        case photo
+        case screenshot
+        case meetRequest
+        case meetAccept
+        case leave
+        // Finding.
         case uwbToken
         case end
     }
@@ -15,7 +27,11 @@ struct HandshakeMessage: Codable, Equatable {
     var type: Kind
     var from: Data
     /// Archived NIDiscoveryToken. Only on `uwbToken`; nil there means "this phone has no UWB".
-    var token: Data?
+    var token: Data? = nil
+    /// The sender's bio. Only on `bio`.
+    var text: String? = nil
+    /// A JPEG selfie. Only on `photo`.
+    var photo: Data? = nil
 
     func encoded() -> Data? {
         try? JSONEncoder().encode(self)
@@ -26,21 +42,22 @@ struct HandshakeMessage: Codable, Equatable {
     }
 }
 
-/// Every write is framed as [messageID][chunkIndex][chunkCount] + body so a
-/// message larger than one Bluetooth write can be split and put back together.
+/// Every write is framed as [messageID][chunkIndex: 2 bytes][chunkCount: 2 bytes] + body
+/// so a message larger than one Bluetooth write can be split and put back together.
 enum HandshakeChunker {
-    static let headerSize = 3
+    static let headerSize = 5
+    static let maxChunks = 2000
 
     static func split(_ payload: Data, messageID: UInt8, maxChunkSize: Int) -> [Data] {
         let bodySize = max(1, maxChunkSize - headerSize)
         let count = max(1, (payload.count + bodySize - 1) / bodySize)
-        guard count <= Int(UInt8.max) else { return [] }
+        guard count <= maxChunks else { return [] }
 
         var chunks: [Data] = []
         for index in 0..<count {
             let start = payload.startIndex + index * bodySize
             let end = min(start + bodySize, payload.endIndex)
-            var chunk = Data([messageID, UInt8(index), UInt8(count)])
+            var chunk = Data([messageID, UInt8(index >> 8), UInt8(index & 0xFF), UInt8(count >> 8), UInt8(count & 0xFF)])
             if start < end {
                 chunk.append(payload.subdata(in: start..<end))
             }
@@ -72,9 +89,9 @@ final class HandshakeReassembler {
         let bytes = [UInt8](chunk)
         guard bytes.count >= HandshakeChunker.headerSize else { return nil }
         let messageID = bytes[0]
-        let index = Int(bytes[1])
-        let count = Int(bytes[2])
-        guard count >= 1, index < count else { return nil }
+        let index = Int(bytes[1]) << 8 | Int(bytes[2])
+        let count = Int(bytes[3]) << 8 | Int(bytes[4])
+        guard count >= 1, count <= HandshakeChunker.maxChunks, index < count else { return nil }
         let body = Data(bytes[HandshakeChunker.headerSize...])
 
         if count == 1 { return body }

@@ -32,6 +32,26 @@ final class CompatibilityTests: XCTestCase {
         XCTAssertEqual(long.sanitized()?.firstName.count, Profile.maxNameLength)
     }
 
+    func testBioIsTrimmedCappedAndNeverBroadcast() throws {
+        let secret = "Climber from Lisbon"
+        let mine = Profile(firstName: "Sam", gender: .man, interestedIn: [.woman],
+                           bio: "  " + secret + String(repeating: "x", count: 300))
+        let clean = try XCTUnwrap(mine.sanitized())
+        XCTAssertEqual(clean.bio.count, Profile.maxBioLength)
+        XCTAssertTrue(clean.bio.hasPrefix(secret))
+
+        let broadcast = try JSONEncoder().encode(clean.publicCopy)
+        XCTAssertFalse(try XCTUnwrap(String(data: broadcast, encoding: .utf8)).contains("Lisbon"))
+        XCTAssertEqual(clean.publicCopy.firstName, "Sam")
+    }
+
+    func testProfileWithoutBioStillDecodes() throws {
+        let old = Data(#"{"firstName":"Sam","gender":"man","interestedIn":["woman"]}"#.utf8)
+        let profile = try JSONDecoder().decode(Profile.self, from: old)
+        XCTAssertEqual(profile.bio, "")
+        XCTAssertEqual(profile.interestedIn, [.woman])
+    }
+
     func testProfileSurvivesJSONRoundTrip() throws {
         let original = profile(.man, [.woman, .man])
         let data = try JSONEncoder().encode(original)
@@ -124,7 +144,7 @@ final class HandshakeTests: XCTestCase {
     func testLargePayloadSplitsAndReassembles() {
         let payload = Data((0..<1000).map { UInt8($0 % 251) })
         let chunks = HandshakeChunker.split(payload, messageID: 1, maxChunkSize: 20)
-        XCTAssertEqual(chunks.count, 59)
+        XCTAssertEqual(chunks.count, 67)
         XCTAssertTrue(chunks.allSatisfy { $0.count <= 20 })
 
         let reassembler = HandshakeReassembler()
@@ -161,9 +181,95 @@ final class HandshakeTests: XCTestCase {
 
     func testMalformedChunksAreIgnored() {
         let reassembler = HandshakeReassembler()
-        XCTAssertNil(reassembler.accept(Data([1, 2]), from: sender))
-        XCTAssertNil(reassembler.accept(Data([1, 5, 2, 0xFF]), from: sender))
-        XCTAssertNil(reassembler.accept(Data([1, 0, 0, 0xFF]), from: sender))
+        XCTAssertNil(reassembler.accept(Data([1, 0, 2, 0]), from: sender))
+        XCTAssertNil(reassembler.accept(Data([1, 0, 5, 0, 2, 0xFF]), from: sender))
+        XCTAssertNil(reassembler.accept(Data([1, 0, 0, 0, 0, 0xFF]), from: sender))
+        XCTAssertNil(reassembler.accept(Data([1, 0, 0, 0xFF, 0xFF, 0xFF]), from: sender))
+    }
+
+    func testSelfieSizedMessageSurvivesChunking() throws {
+        let photo = Data((0..<40_000).map { _ in UInt8.random(in: 0...255) })
+        let message = HandshakeMessage(type: .photo, from: Data(repeating: 3, count: 16), photo: photo)
+        let payload = try XCTUnwrap(message.encoded())
+        let chunks = HandshakeChunker.split(payload, messageID: 9, maxChunkSize: 182)
+        XCTAssertGreaterThan(chunks.count, 255)
+
+        let reassembler = HandshakeReassembler()
+        let result = chunks.compactMap { reassembler.accept($0, from: sender) }.last
+        XCTAssertEqual(result.flatMap(HandshakeMessage.decode), message)
+    }
+}
+
+final class ExchangeTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testRequestThenAcceptAgrees() {
+        var asker = Exchange()
+        var answerer = Exchange()
+        XCTAssertEqual(asker.localRequest(now: start), .sendRequest)
+        XCTAssertEqual(answerer.remoteRequest(now: start), .nothing)
+        XCTAssertEqual(answerer.phase, .requestedByThem)
+        XCTAssertEqual(answerer.localRequest(now: start), .agreedSendAccept)
+        XCTAssertEqual(asker.remoteAccept(now: start), .agreed)
+        XCTAssertEqual(asker.phase, .agreed)
+        XCTAssertEqual(answerer.phase, .agreed)
+    }
+
+    func testBothAskingAtOnceAgreesOnBothSides() {
+        var a = Exchange()
+        var b = Exchange()
+        _ = a.localRequest(now: start)
+        _ = b.localRequest(now: start)
+        XCTAssertEqual(a.remoteRequest(now: start), .agreedSendAccept)
+        XCTAssertEqual(b.remoteRequest(now: start), .agreedSendAccept)
+        XCTAssertEqual(a.remoteAccept(now: start), .nothing)
+        XCTAssertEqual(a.phase, .agreed)
+        XCTAssertEqual(b.phase, .agreed)
+    }
+
+    func testDeclineIsSilentAndRequestLapses() {
+        var asker = Exchange()
+        var answerer = Exchange()
+        _ = asker.localRequest(now: start)
+        _ = answerer.remoteRequest(now: start)
+        answerer.localDecline(now: start)
+        XCTAssertEqual(answerer.phase, .idle)
+        // The asker hears nothing and still shows "asked" until the timeout.
+        asker.expire(now: start.addingTimeInterval(119))
+        XCTAssertEqual(asker.phase, .requestedByMe)
+        asker.expire(now: start.addingTimeInterval(120))
+        XCTAssertEqual(asker.phase, .idle)
+    }
+
+    func testAcceptWithoutRequestIsIgnored() {
+        var exchange = Exchange()
+        XCTAssertEqual(exchange.remoteAccept(now: start), .nothing)
+        XCTAssertEqual(exchange.phase, .idle)
+    }
+
+    func testAgreementDoesNotExpire() {
+        var exchange = Exchange()
+        _ = exchange.remoteRequest(now: start)
+        _ = exchange.localRequest(now: start)
+        exchange.expire(now: start.addingTimeInterval(1000))
+        XCTAssertEqual(exchange.phase, .agreed)
+    }
+
+    func testSelfieOnlyViewableAfterMineIsSent() {
+        var connection = Connection(peerID: UUID(), firstName: "Sam")
+        _ = connection.photo.remoteRequest(now: start)
+        _ = connection.photo.localRequest(now: start)
+        connection.theirSelfie = Data([1])
+        XCTAssertTrue(connection.needsMySelfie)
+        XCTAssertFalse(connection.canViewSelfie)
+        connection.mySelfieSent = true
+        connection.selfieProgress = 0.5
+        XCTAssertFalse(connection.canViewSelfie)
+        connection.selfieProgress = nil
+        XCTAssertTrue(connection.canViewSelfie)
+        connection.theirSelfie = nil
+        connection.selfieViewed = true
+        XCTAssertFalse(connection.canViewSelfie)
     }
 }
 

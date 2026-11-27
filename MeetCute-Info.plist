@@ -7,6 +7,6 @@
 	<key>NSNearbyInteractionUsageDescription</key>
 	<string>MeetCute uses Nearby Interaction to guide you to someone after you both wave.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera helps point you toward the other person. No images are saved.</string>
+	<string>MeetCute uses the front camera for a live selfie when you and someone else both agree to swap, and optionally to help point you toward them. No images are saved.</string>
 </dict>
 </plist>

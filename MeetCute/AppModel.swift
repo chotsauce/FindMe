@@ -1,6 +1,10 @@
 import Foundation
 import SwiftUI
 
+enum ExchangeKind {
+    case bio, photo, meet
+}
+
 struct FindingContext: Equatable {
     let peerID: UUID
     let firstName: String
@@ -16,7 +20,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var expiresAt: Date?
     @Published private(set) var people: [NearbyPerson] = []
     @Published private(set) var waves: [UUID: Wave] = [:]
+    /// Set after a mutual wave: the stage where bios, selfies and a meet can be agreed.
+    @Published private(set) var connection: Connection?
     @Published private(set) var finding: FindingContext?
+    /// Shown as an alert (for example when the other person screenshots your selfie).
+    @Published var alertMessage: String?
     @Published private(set) var bluetoothProblem: String?
     /// One-line message shown on Home (for example why a finding session ended).
     @Published var notice: String?
@@ -69,7 +77,7 @@ final class AppModel: ObservableObject {
             screenshotScene = arguments[flag + 1]
             demoMode = true
             profile = screenshotScene == "onboarding"
-                ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man])
+                ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man], bio: AppModel.demoBios[0])
         } else {
             screenshotScene = nil
             profile = ProfileStore.load(from: defaults)
@@ -78,7 +86,8 @@ final class AppModel: ObservableObject {
         bluetooth.currentID = { [weak self] in self?.currentRotatingID }
         bluetooth.profilePayload = { [weak self] in
             guard let profile = self?.profile else { return nil }
-            return try? JSONEncoder().encode(profile)
+            // The bio is never part of what nearby phones can read.
+            return try? JSONEncoder().encode(profile.publicCopy)
         }
         bluetooth.onEvent = { [weak self] event in self?.handle(event) }
         finder.onEnded = { [weak self] reason in
@@ -90,7 +99,7 @@ final class AppModel: ObservableObject {
 
     func saveProfile(_ newProfile: Profile) {
         guard let clean = newProfile.sanitized() else { return }
-        let changed = clean != profile
+        let changed = clean.publicCopy != profile?.publicCopy
         profile = clean
         ProfileStore.save(clean, to: defaults)
         // A changed profile changes who is compatible, so start a fresh session.
@@ -142,6 +151,9 @@ final class AppModel: ObservableObject {
             if finding != nil {
                 endFinding(notifyPeer: true, notice: nil)
             }
+            if connection != nil {
+                leaveConnection()
+            }
             timer?.invalidate()
             timer = nil
             bluetooth.stop()
@@ -179,9 +191,20 @@ final class AppModel: ObservableObject {
             expireWave(id)
         }
         unresolved.removeAll { now.timeIntervalSince($0.receivedAt) > 15 }
+
+        if finding == nil, var current = connection {
+            current.bio.expire(now: now)
+            current.photo.expire(now: now)
+            current.meet.expire(now: now)
+            if current != connection {
+                connection = current
+            }
+        }
     }
 
     func appMovedToBackground() {
+        // A selfie that is on screen must not survive in the app switcher or in memory.
+        finishViewingSelfie()
         // Phone-to-phone UWB ranging stops in the background, so end cleanly.
         if finding != nil {
             endFinding(notifyPeer: true, notice: "Finding ended because the app went to the background.")
@@ -213,9 +236,18 @@ final class AppModel: ObservableObject {
         people.first { $0.id == id }
     }
 
-    /// The received wave to show right now. Held back during a finding session.
+    /// True from a mutual wave until the connection or finding session ends.
+    var isBusy: Bool {
+        connection != nil || finding != nil
+    }
+
+    var isDemoSession: Bool {
+        isOpen && sessionIsDemo
+    }
+
+    /// The received wave to show right now. Held back while connected to someone.
     var incomingWaver: NearbyPerson? {
-        guard finding == nil else { return nil }
+        guard !isBusy else { return nil }
         return waves.values
             .filter { $0.direction == .received && $0.state == .pending }
             .sorted { $0.createdAt < $1.createdAt }
@@ -224,7 +256,7 @@ final class AppModel: ObservableObject {
     }
 
     func sendWave(to id: UUID) {
-        guard isOpen, finding == nil, person(id) != nil else { return }
+        guard isOpen, !isBusy, person(id) != nil else { return }
         if let existing = waves[id] {
             guard existing.direction == .received else { return }
             if existing.state == .pending {
@@ -236,9 +268,7 @@ final class AppModel: ObservableObject {
         waves[id] = Wave(peerID: id, direction: .sent, state: .pending, createdAt: Date())
         debugLog("Waved at \(person(id)?.firstName ?? "?")")
         if sessionIsDemo {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                self?.receive(type: .waveBack, token: nil, from: id)
-            }
+            demoReply(.waveBack, from: id, after: 2)
             return
         }
         bluetooth.setKeepOpen(true, for: id)
@@ -246,12 +276,12 @@ final class AppModel: ObservableObject {
     }
 
     func waveBack(to id: UUID) {
-        guard isOpen, finding == nil, let wave = waves[id],
+        guard isOpen, !isBusy, let wave = waves[id],
               wave.direction == .received, wave.state == .pending, person(id) != nil
         else { return }
         debugLog("Waved back at \(person(id)?.firstName ?? "?")")
         send(.waveBack, to: id)
-        startFinding(with: id)
+        startConnection(with: id)
     }
 
     /// Silent to the sender's user: their screen does not change.
@@ -264,21 +294,135 @@ final class AppModel: ObservableObject {
 
     private func expireWave(_ id: UUID) {
         guard waves.removeValue(forKey: id) != nil else { return }
-        if finding?.peerID != id {
+        if connection?.peerID != id {
             bluetooth.setKeepOpen(false, for: id)
         }
     }
 
-    private func send(_ type: HandshakeMessage.Kind, to id: UUID, token: Data? = nil) {
-        guard !sessionIsDemo, let from = currentRotatingID else { return }
-        bluetooth.send(HandshakeMessage(type: type, from: from, token: token), to: id)
+    private func send(
+        _ type: HandshakeMessage.Kind, to id: UUID,
+        token: Data? = nil, text: String? = nil, photo: Data? = nil
+    ) {
+        if sessionIsDemo {
+            demoAnswer(type, from: id)
+            return
+        }
+        guard let from = currentRotatingID else { return }
+        bluetooth.send(HandshakeMessage(type: type, from: from, token: token, text: text, photo: photo), to: id)
+    }
+
+    // MARK: - Connection (after a mutual wave)
+
+    private func startConnection(with id: UUID) {
+        guard !isBusy, let person = person(id) else { return }
+        waves[id] = nil
+        connection = Connection(peerID: id, firstName: person.firstName)
+        notice = nil
+        bluetooth.setKeepOpen(true, for: id)
+        debugLog("Connected with \(person.firstName)")
+    }
+
+    /// Ask for, or agree to, a bio swap, selfie swap or meet.
+    func request(_ kind: ExchangeKind) {
+        update(kind) { $0.localRequest() }
+    }
+
+    /// "Not now". Nothing is sent, so the other person just sees no answer.
+    func declineRequest(_ kind: ExchangeKind) {
+        guard var current = connection, finding == nil else { return }
+        switch kind {
+        case .bio: current.bio.localDecline()
+        case .photo: current.photo.localDecline()
+        case .meet: current.meet.localDecline()
+        }
+        connection = current
+    }
+
+    private func update(_ kind: ExchangeKind, _ change: (inout Exchange) -> Exchange.Outcome) {
+        guard var current = connection, finding == nil else { return }
+        let outcome: Exchange.Outcome
+        switch kind {
+        case .bio: outcome = change(&current.bio)
+        case .photo: outcome = change(&current.photo)
+        case .meet: outcome = change(&current.meet)
+        }
+        connection = current
+        let id = current.peerID
+
+        let messages: (request: HandshakeMessage.Kind, accept: HandshakeMessage.Kind)
+        switch kind {
+        case .bio: messages = (.bioRequest, .bioAccept)
+        case .photo: messages = (.photoRequest, .photoAccept)
+        case .meet: messages = (.meetRequest, .meetAccept)
+        }
+
+        switch outcome {
+        case .nothing:
+            return
+        case .sendRequest:
+            send(messages.request, to: id)
+            return
+        case .agreedSendAccept:
+            send(messages.accept, to: id)
+        case .agreed:
+            break
+        }
+
+        // Both sides agreed.
+        switch kind {
+        case .bio:
+            send(.bio, to: id, text: profile?.bio ?? "")
+        case .photo:
+            break // Each person now takes a live selfie.
+        case .meet:
+            startFinding(with: id)
+        }
+    }
+
+    /// Send a selfie that was just captured. It is not kept on this phone.
+    func sendSelfie(_ jpeg: Data) {
+        guard var current = connection, current.needsMySelfie, jpeg.count <= Connection.maxSelfieBytes else { return }
+        current.mySelfieSent = true
+        current.selfieProgress = sessionIsDemo ? nil : 0
+        connection = current
+        send(.photo, to: current.peerID, photo: jpeg)
+    }
+
+    /// Called when the view-once timer ends or the viewer closes. Wipes their selfie.
+    func finishViewingSelfie() {
+        guard var current = connection, current.theirSelfie != nil else { return }
+        current.theirSelfie = nil
+        current.selfieViewed = true
+        connection = current
+    }
+
+    /// Called when this phone takes a screenshot or starts recording while their selfie is on screen.
+    func reportScreenshot() {
+        guard let current = connection else { return }
+        debugLog("Screenshot taken while viewing a selfie")
+        send(.screenshot, to: current.peerID)
+    }
+
+    func leaveConnection() {
+        guard let current = connection, finding == nil else { return }
+        send(.leave, to: current.peerID)
+        closeConnection(notice: nil)
+    }
+
+    private func closeConnection(notice newNotice: String?) {
+        guard let current = connection else { return }
+        connection = nil
+        bluetooth.setKeepOpen(false, for: current.peerID)
+        if let newNotice {
+            notice = newNotice
+        }
+        debugLog("Connection closed")
     }
 
     // MARK: - Finding
 
     private func startFinding(with id: UUID) {
-        guard finding == nil, let person = person(id) else { return }
-        waves[id] = nil
+        guard finding == nil, connection?.peerID == id, let person = person(id) else { return }
         finding = FindingContext(peerID: id, firstName: person.firstName)
         debugLog("Finding started with \(person.firstName)")
 
@@ -286,7 +430,6 @@ final class AppModel: ObservableObject {
             finder.startSimulated()
             return
         }
-        bluetooth.setKeepOpen(true, for: id)
         finder.cameraAssistance = cameraAssistance
         let token = finder.start()
         send(.uwbToken, to: id, token: token)
@@ -299,11 +442,8 @@ final class AppModel: ObservableObject {
         }
         finder.stop()
         finding = nil
-        bluetooth.setKeepOpen(false, for: context.peerID)
-        if let newNotice {
-            notice = newNotice
-        }
         debugLog("Finding ended")
+        closeConnection(notice: newNotice)
     }
 
     // MARK: - Bluetooth events
@@ -325,6 +465,16 @@ final class AppModel: ObservableObject {
                 // Let the user try again instead of waiting out a wave that never arrived.
                 expireWave(id)
             }
+            if type == .photo, var current = connection, current.peerID == id {
+                // Let them take the selfie again.
+                current.mySelfieSent = false
+                current.selfieProgress = nil
+                connection = current
+            }
+        case .sendProgress(let id, let type, let fraction):
+            guard type == .photo, var current = connection, current.peerID == id else { return }
+            current.selfieProgress = fraction >= 1 ? nil : fraction
+            connection = current
         case .stateChanged:
             bluetoothProblem = bluetooth.problemText
         }
@@ -353,6 +503,9 @@ final class AppModel: ObservableObject {
             if waves[old.id] != nil { waves[old.id] = nil }
             if finding?.peerID == old.id {
                 endFinding(notifyPeer: false, notice: "Lost contact with the other phone.")
+            }
+            if connection?.peerID == old.id {
+                closeConnection(notice: "Lost contact with the other phone.")
             }
             bluetooth.forget(old.id)
         }
@@ -389,6 +542,9 @@ final class AppModel: ObservableObject {
         if finding?.peerID == id {
             endFinding(notifyPeer: false, notice: newNotice)
         }
+        if connection?.peerID == id {
+            closeConnection(notice: newNotice)
+        }
         waves[id] = nil
         people.removeAll { $0.id == id }
     }
@@ -405,21 +561,23 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        receive(type: message.type, token: message.token, from: sender.id)
+        handle(message, from: sender.id)
     }
 
-    private func receive(type: HandshakeMessage.Kind, token: Data?, from id: UUID) {
+    private func handle(_ message: HandshakeMessage, from id: UUID) {
         guard isOpen, let sender = person(id) else { return }
+        let type = message.type
         debugLog("Received \(type.rawValue) from \(sender.firstName)")
+        let isConnectedPeer = connection?.peerID == id
 
         switch type {
         case .wave:
-            if finding?.peerID == id { return }
+            if isConnectedPeer { return }
             if let existing = waves[id] {
-                if existing.direction == .sent, finding == nil {
-                    // We waved at them too: that is mutual, so answer and start.
+                if existing.direction == .sent, !isBusy {
+                    // We waved at them too: that is mutual, so answer and connect.
                     send(.waveBack, to: id)
-                    startFinding(with: id)
+                    startConnection(with: id)
                 }
                 // A repeat of a wave we already hold (or declined) changes nothing.
                 return
@@ -427,10 +585,10 @@ final class AppModel: ObservableObject {
             waves[id] = Wave(peerID: id, direction: .received, state: .pending, createdAt: Date())
 
         case .waveBack:
-            guard finding == nil, let wave = waves[id],
+            guard !isBusy, let wave = waves[id],
                   wave.direction == .sent, wave.state == .pending
             else { return }
-            startFinding(with: id)
+            startConnection(with: id)
 
         case .decline:
             // Remember it, show nothing. The row keeps saying "Waved" until the timeout.
@@ -439,9 +597,49 @@ final class AppModel: ObservableObject {
             waves[id] = wave
             bluetooth.setKeepOpen(false, for: id)
 
+        case .bioRequest:
+            guard isConnectedPeer else { return }
+            update(.bio) { $0.remoteRequest() }
+        case .bioAccept:
+            guard isConnectedPeer else { return }
+            update(.bio) { $0.remoteAccept() }
+        case .bio:
+            guard isConnectedPeer, connection?.bio.phase == .agreed else { return }
+            connection?.theirBio = Profile.cleanBio(message.text ?? "")
+
+        case .photoRequest:
+            guard isConnectedPeer else { return }
+            update(.photo) { $0.remoteRequest() }
+        case .photoAccept:
+            guard isConnectedPeer else { return }
+            update(.photo) { $0.remoteAccept() }
+        case .photo:
+            guard isConnectedPeer, connection?.photo.phase == .agreed, connection?.selfieViewed == false,
+                  let photo = message.photo, photo.count <= Connection.maxSelfieBytes
+            else { return }
+            connection?.theirSelfie = photo
+        case .screenshot:
+            guard isConnectedPeer else { return }
+            alertMessage = "\(sender.firstName) took a screenshot or screen recording while your selfie was on their screen."
+
+        case .meetRequest:
+            guard isConnectedPeer else { return }
+            update(.meet) { $0.remoteRequest() }
+        case .meetAccept:
+            guard isConnectedPeer else { return }
+            update(.meet) { $0.remoteAccept() }
+
+        case .leave:
+            guard isConnectedPeer else { return }
+            if finding != nil {
+                endFinding(notifyPeer: false, notice: "\(sender.firstName) left.")
+            } else {
+                closeConnection(notice: "\(sender.firstName) left.")
+            }
+
         case .uwbToken:
             guard finding?.peerID == id else { return }
-            finder.receivePeerToken(token)
+            finder.receivePeerToken(message.token)
 
         case .end:
             guard finding?.peerID == id else { return }
@@ -451,12 +649,58 @@ final class AppModel: ObservableObject {
 
     // MARK: - Demo mode
 
+    static let demoBios = [
+        "Designer from Lisbon, here for the weekend. Climbing, film cameras, and very strong opinions about pastel de nata.",
+        "Nurse, born and raised here. I run by the river most mornings and I am always up for live music.",
+    ]
+
+    /// Demo mode: the fake person answers as if a `type` message had arrived from them.
+    private func demoReply(_ type: HandshakeMessage.Kind, from id: UUID, after delay: TimeInterval,
+                           text: String? = nil, photo: Data? = nil) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.isDemoSession else { return }
+            self.handle(HandshakeMessage(type: type, from: Data(), text: text, photo: photo), from: id)
+        }
+    }
+
+    /// Demo mode: the fake person says yes to everything.
+    private func demoAnswer(_ sent: HandshakeMessage.Kind, from id: UUID) {
+        switch sent {
+        case .bioRequest:
+            demoReply(.bioAccept, from: id, after: 1.5)
+            demoReply(.bio, from: id, after: 1.6, text: AppModel.demoBios[1])
+        case .bioAccept:
+            demoReply(.bio, from: id, after: 0.5, text: AppModel.demoBios[1])
+        case .photoRequest:
+            demoReply(.photoAccept, from: id, after: 1.5)
+        case .photo:
+            // An empty photo shows as a placeholder.
+            demoReply(.photo, from: id, after: 1.5, photo: Data())
+        case .meetRequest:
+            demoReply(.meetAccept, from: id, after: 1.5)
+        default:
+            break
+        }
+    }
+
     /// Called by Home once it is on screen when a screenshot scene was requested.
     func enterScreenshotScene() {
         guard let scene = screenshotScene, scene != "onboarding", scene != "home-off" else { return }
         setOpen(true)
-        if scene == "finding", let first = people.first {
-            startFinding(with: first.id)
+        guard let first = people.first else { return }
+        switch scene {
+        case "connected-new":
+            startConnection(with: first.id)
+        case "connected":
+            startConnection(with: first.id)
+            request(.bio)
+            update(.photo) { $0.remoteRequest() }
+        case "finding":
+            startConnection(with: first.id)
+            update(.meet) { $0.localRequest() }
+            update(.meet) { $0.remoteAccept() }
+        default:
+            break
         }
     }
 
@@ -487,7 +731,7 @@ final class AppModel: ObservableObject {
         if let waver = fakes.last, screenshotScene == nil || screenshotScene == "wave" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
                 guard let self, self.sessionIsDemo else { return }
-                self.receive(type: .wave, token: nil, from: waver.id)
+                self.handle(HandshakeMessage(type: .wave, from: Data()), from: waver.id)
             }
         }
     }

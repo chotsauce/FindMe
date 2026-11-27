@@ -22,6 +22,8 @@ struct RootView: View {
                 OnboardingView()
             } else if let finding = model.finding {
                 FindingView(context: finding, finder: model.finder)
+            } else if let connection = model.connection {
+                ConnectedView(connection: connection)
             } else {
                 VStack(spacing: 0) {
                     if let waver = model.incomingWaver {
@@ -34,6 +36,15 @@ struct RootView: View {
             }
         }
         .animation(.default, value: model.finding)
+        .animation(.default, value: model.connection?.peerID)
+        .alert("Heads up", isPresented: Binding(
+            get: { model.alertMessage != nil },
+            set: { if !$0 { model.alertMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.alertMessage ?? "")
+        }
         .animation(.default, value: model.incomingWaver?.id)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {

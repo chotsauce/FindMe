@@ -15,7 +15,7 @@ struct PersonSheet: View {
 
                 let wave = model.waves[personID]
                 if let wave, wave.direction == .sent {
-                    Label("Waved. If they wave back you will both be guided together.", systemImage: "hand.wave")
+                    Label("Waved. If they wave back you can swap bios, swap selfies or meet.", systemImage: "hand.wave")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 } else if let wave, wave.state == .pending {

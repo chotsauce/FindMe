@@ -5,6 +5,7 @@ struct ProfileFields: View {
     @Binding var firstName: String
     @Binding var gender: Gender
     @Binding var interestedIn: Set<Gender>
+    @Binding var bio: String
 
     var body: some View {
         Section("First name") {
@@ -46,9 +47,25 @@ struct ProfileFields: View {
         } footer: {
             Text("Pick one or more. Used only to decide who you see and who sees you. It is never shown to anyone.")
         }
+
+        Section {
+            TextField("What you do, where you are from, what you are into", text: $bio, axis: .vertical)
+                .lineLimit(3...6)
+                .onChange(of: bio) { _, newValue in
+                    if newValue.count > Profile.maxBioLength {
+                        bio = String(newValue.prefix(Profile.maxBioLength))
+                    }
+                }
+        } header: {
+            Text("Short bio")
+        } footer: {
+            Text("\(bio.count)/\(Profile.maxBioLength). The things you would tell someone in the first minute. Nobody nearby can see it: it is sent to one person only after you both agree to swap bios.")
+        }
     }
 
-    static func isValid(firstName: String, interestedIn: Set<Gender>) -> Bool {
-        !firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !interestedIn.isEmpty
+    static func isValid(firstName: String, interestedIn: Set<Gender>, bio: String) -> Bool {
+        !firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !interestedIn.isEmpty
+            && !bio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
