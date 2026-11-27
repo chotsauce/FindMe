@@ -4,6 +4,9 @@ import Foundation
 /// Exists only while the toggle is on. Never written to disk.
 struct Session {
     let key: SymmetricKey
+    /// Identifies this phone for the session. Other phones encrypt messages to
+    /// its public half, and it proves who a message came from.
+    let agreementKey = Curve25519.KeyAgreement.PrivateKey()
     let startedAt: Date
     let expiresAt: Date
 
@@ -11,6 +14,12 @@ struct Session {
         key = SymmetricKey(size: .bits256)
         startedAt = now
         expiresAt = now.addingTimeInterval(duration)
+    }
+}
+
+extension Session {
+    var publicKey: Data {
+        agreementKey.publicKey.rawRepresentation
     }
 }
 

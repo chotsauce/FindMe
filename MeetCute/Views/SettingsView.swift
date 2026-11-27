@@ -53,11 +53,14 @@ struct SettingsView: View {
                 Text("Bluetooth, notifications, camera and Nearby Interaction permissions are changed there.")
             }
 
+            #if DEBUG
+            // Test builds only: the log shows message traffic that users should not see.
             Section {
                 NavigationLink("Debug panel") {
                     DebugPanelView(bluetooth: model.bluetooth, finder: model.finder)
                 }
             }
+            #endif
 
             Section {
                 Button("Reset everything", role: .destructive) {

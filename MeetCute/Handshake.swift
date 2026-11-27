@@ -1,13 +1,12 @@
+import CryptoKit
 import Foundation
 
-/// A message written to the other phone's Handshake characteristic.
-/// `from` is the sender's current rotating ID, which is how the receiver ties
-/// the message to a row in its Nearby list.
+/// A message for another phone. It never travels in the clear: it is sealed in
+/// a `SecureEnvelope`, which is also what proves who sent it.
 struct HandshakeMessage: Codable, Equatable {
     enum Kind: String, Codable {
         case wave
         case waveBack
-        case decline
         // After a mutual wave. A request that is not accepted simply gets no answer.
         case bioRequest
         case bioAccept
@@ -25,7 +24,9 @@ struct HandshakeMessage: Codable, Equatable {
     }
 
     var type: Kind
-    var from: Data
+    /// Goes up by one with every message a phone sends in a session, so a
+    /// recorded message cannot be played back later.
+    var seq: UInt64
     /// Archived NIDiscoveryToken. Only on `uwbToken`; nil there means "this phone has no UWB".
     var token: Data? = nil
     /// The sender's bio. Only on `bio`.
@@ -39,6 +40,48 @@ struct HandshakeMessage: Codable, Equatable {
 
     static func decode(_ data: Data) -> HandshakeMessage? {
         try? JSONDecoder().decode(HandshakeMessage.self, from: data)
+    }
+}
+
+/// Encrypts and authenticates a message between two phones.
+///
+/// Layout: sender public key (32 bytes) + ChaCha20-Poly1305 box. The box key
+/// comes from X25519 between the two session keys, so only the holder of the
+/// sender's private key can make a box that opens, and only the recipient can
+/// read it. Both public keys are bound in as associated data, which stops a
+/// message being bounced back at its sender or redirected to a third phone.
+enum SecureEnvelope {
+    static let keyLength = 32
+    private static let salt = Data("MeetCute handshake v1".utf8)
+
+    static func senderKey(of envelope: Data) -> Data? {
+        guard envelope.count > keyLength else { return nil }
+        return Data(envelope.prefix(keyLength))
+    }
+
+    static func seal(_ plaintext: Data, from me: Curve25519.KeyAgreement.PrivateKey, to recipient: Data) -> Data? {
+        let myPublic = me.publicKey.rawRepresentation
+        guard let key = sharedKey(me: me, peer: recipient),
+              let box = try? ChaChaPoly.seal(plaintext, using: key, authenticating: myPublic + recipient)
+        else { return nil }
+        return myPublic + box.combined
+    }
+
+    /// Returns the plaintext only if the envelope really was sealed for `me` by the sender it names.
+    static func open(_ envelope: Data, me: Curve25519.KeyAgreement.PrivateKey) -> Data? {
+        let myPublic = me.publicKey.rawRepresentation
+        guard let sender = senderKey(of: envelope), sender != myPublic,
+              let key = sharedKey(me: me, peer: sender),
+              let box = try? ChaChaPoly.SealedBox(combined: Data(envelope.dropFirst(keyLength)))
+        else { return nil }
+        return try? ChaChaPoly.open(box, using: key, authenticating: sender + myPublic)
+    }
+
+    private static func sharedKey(me: Curve25519.KeyAgreement.PrivateKey, peer: Data) -> SymmetricKey? {
+        guard let peerKey = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: peer),
+              let secret = try? me.sharedSecretFromKeyAgreement(with: peerKey)
+        else { return nil }
+        return secret.hkdfDerivedSymmetricKey(using: SHA256.self, salt: salt, sharedInfo: Data(), outputByteCount: 32)
     }
 }
 

@@ -65,7 +65,10 @@ final class AppModel: ObservableObject {
     private var sessionIsDemo = false
     private var lastWindow: UInt64?
     private var timer: Timer?
-    private var unresolved: [(message: HandshakeMessage, receivedAt: Date)] = []
+    private var unresolved: [(envelope: Data, receivedAt: Date)] = []
+    private var sendCounter: UInt64 = 0
+    /// Highest message number accepted from each peer public key (replay protection).
+    private var lastSequence: [Data: UInt64] = [:]
     private var lastForcedRefresh = Date.distantPast
     private var isForeground = true
     /// A meet was agreed while the app was in the background; finding starts when it is opened.
@@ -102,8 +105,10 @@ final class AppModel: ObservableObject {
 
         bluetooth.currentID = { [weak self] in
             // A read can wake the app after the timer ran out in the background.
-            guard let self, !self.expireIfNeeded() else { return nil }
-            return self.currentRotatingID
+            guard let self, !self.expireIfNeeded(),
+                  let id = self.currentRotatingID, let session = self.session
+            else { return nil }
+            return id + session.publicKey
         }
         bluetooth.profilePayload = { [weak self] in
             guard let self, !self.expireIfNeeded(), let profile = self.profile else { return nil }
@@ -189,6 +194,8 @@ final class AppModel: ObservableObject {
             people = []
             waves = [:]
             unresolved = []
+            sendCounter = 0
+            lastSequence = [:]
             isOpen = false
             debugLog("Toggle off")
         }
@@ -347,7 +354,7 @@ final class AppModel: ObservableObject {
         guard var wave = waves[id], wave.direction == .received, wave.state == .pending else { return }
         wave.state = .declined
         waves[id] = wave
-        send(.decline, to: id)
+        // Nothing is sent. The waver cannot tell this from no answer.
     }
 
     private func expireWave(_ id: UUID) {
@@ -365,8 +372,16 @@ final class AppModel: ObservableObject {
             demoAnswer(type, from: id)
             return
         }
-        guard let from = currentRotatingID else { return }
-        bluetooth.send(HandshakeMessage(type: type, from: from, token: token, text: text, photo: photo), to: id)
+        guard let session, let recipient = person(id) else { return }
+        sendCounter += 1
+        let message = HandshakeMessage(type: type, seq: sendCounter, token: token, text: text, photo: photo)
+        guard let plaintext = message.encoded(),
+              let envelope = SecureEnvelope.seal(plaintext, from: session.agreementKey, to: recipient.publicKey)
+        else {
+            debugLog("Could not seal \(type.rawValue)")
+            return
+        }
+        bluetooth.send(envelope, type: type, to: id)
     }
 
     // MARK: - Connection (after a mutual wave)
@@ -550,8 +565,8 @@ final class AppModel: ObservableObject {
             people[index].lastSeen = Date()
         case .peerLost(let id):
             removePerson(id, notice: "Lost contact with the other phone.")
-        case .message(let message):
-            receive(message)
+        case .envelope(let envelope):
+            receive(envelope)
         case .sendFailed(let id, let type):
             if type == .wave {
                 // Let the user try again instead of waiting out a wave that never arrived.
@@ -588,9 +603,22 @@ final class AppModel: ObservableObject {
             return
         }
 
-        // iOS can hand the same phone a new peripheral identifier. Same rotating
-        // ID means same person, so move the row instead of adding a second one.
-        if let old = people.first(where: { $0.rotatingID == handle.rotatingID && $0.id != handle.peripheralID }) {
+        // The same peripheral now presents a different key: it is a new session
+        // (or a different phone), so nothing agreed with the old key carries over.
+        if let existing = person(handle.peripheralID), existing.publicKey != handle.publicKey {
+            removePerson(existing.id, notice: "Lost contact with the other phone.")
+        }
+
+        // iOS can hand the same phone a new peripheral identifier. Same public key
+        // means same person, so move the row instead of adding a second one.
+        if let old = people.first(where: { $0.publicKey == handle.publicKey && $0.id != handle.peripheralID }) {
+            // A public key can be copied by anyone, so a newcomer never displaces
+            // someone we have a wave or a connection with.
+            if waves[old.id] != nil || connection?.peerID == old.id {
+                debugLog("Ignored a second device presenting a key that is in use")
+                bluetooth.forget(handle.peripheralID)
+                return
+            }
             people.removeAll { $0.id == old.id }
             if waves[old.id] != nil { waves[old.id] = nil }
             if finding?.peerID == old.id {
@@ -605,6 +633,7 @@ final class AppModel: ObservableObject {
         let rssi = bluetooth.smoothedRSSI(for: handle.peripheralID) ?? -70
         if let index = people.firstIndex(where: { $0.id == handle.peripheralID }) {
             people[index].rotatingID = handle.rotatingID
+            people[index].publicKey = handle.publicKey
             people[index].firstName = profile.firstName
             people[index].gender = profile.gender
             people[index].interestedIn = profile.interestedIn
@@ -613,6 +642,7 @@ final class AppModel: ObservableObject {
             people.append(NearbyPerson(
                 id: handle.peripheralID,
                 rotatingID: handle.rotatingID,
+                publicKey: handle.publicKey,
                 firstName: profile.firstName,
                 gender: profile.gender,
                 interestedIn: profile.interestedIn,
@@ -625,11 +655,11 @@ final class AppModel: ObservableObject {
             }
         }
 
-        // Messages that arrived before we knew this ID can be handled now.
+        // Messages that arrived before we knew this key can be handled now.
         let waiting = unresolved
         unresolved = []
         for item in waiting {
-            receive(item.message, receivedAt: item.receivedAt)
+            receive(item.envelope, receivedAt: item.receivedAt)
         }
     }
 
@@ -644,18 +674,33 @@ final class AppModel: ObservableObject {
         people.removeAll { $0.id == id }
     }
 
-    private func receive(_ message: HandshakeMessage, receivedAt: Date = Date()) {
-        guard isOpen else { return }
-        guard let sender = people.first(where: { $0.rotatingID == message.from }) else {
-            // Unknown ID: the sender may have just rotated or restarted its session.
-            // Re-read everyone's ID and try again when the reads come back.
-            unresolved.append((message, receivedAt))
+    /// Authenticates a sealed message before anything acts on it. Only someone
+    /// holding the private key of a person in our list can get past this.
+    private func receive(_ envelope: Data, receivedAt: Date = Date()) {
+        guard isOpen, let session, let senderKey = SecureEnvelope.senderKey(of: envelope) else { return }
+        guard let sender = people.first(where: { $0.publicKey == senderKey }) else {
+            // Unknown key: the sender may have just restarted its session.
+            // Re-read everyone and try again when the reads come back.
+            if unresolved.count < 20 {
+                unresolved.append((envelope, receivedAt))
+            }
             if Date().timeIntervalSince(lastForcedRefresh) > 5 {
                 lastForcedRefresh = Date()
                 bluetooth.refreshAll()
             }
             return
         }
+        guard let plaintext = SecureEnvelope.open(envelope, me: session.agreementKey),
+              let message = HandshakeMessage.decode(plaintext)
+        else {
+            debugLog("Rejected a message that failed authentication")
+            return
+        }
+        guard message.seq > (lastSequence[senderKey] ?? 0) else {
+            debugLog("Rejected a replayed message")
+            return
+        }
+        lastSequence[senderKey] = message.seq
         handle(message, from: sender.id)
     }
 
@@ -688,13 +733,6 @@ final class AppModel: ObservableObject {
             else { return }
             startConnection(with: id)
 
-        case .decline:
-            // Remember it, show nothing. The row keeps saying "Waved" until the timeout.
-            guard var wave = waves[id], wave.direction == .sent, wave.state == .pending else { return }
-            wave.state = .declined
-            waves[id] = wave
-            bluetooth.setKeepOpen(false, for: id)
-
         case .bioRequest:
             guard isConnectedPeer else { return }
             update(.bio) { $0.remoteRequest() }
@@ -703,7 +741,7 @@ final class AppModel: ObservableObject {
             guard isConnectedPeer else { return }
             update(.bio) { $0.remoteAccept() }
         case .bio:
-            guard isConnectedPeer, connection?.bio.phase == .agreed else { return }
+            guard isConnectedPeer, connection?.bio.phase == .agreed, connection?.theirBio == nil else { return }
             connection?.theirBio = Profile.cleanBio(message.text ?? "")
 
         case .photoRequest:
@@ -715,6 +753,7 @@ final class AppModel: ObservableObject {
             update(.photo) { $0.remoteAccept() }
         case .photo:
             guard isConnectedPeer, connection?.photo.phase == .agreed, connection?.selfieViewed == false,
+                  connection?.theirSelfie == nil,
                   let photo = message.photo, photo.count <= Connection.maxSelfieBytes
             else { return }
             connection?.theirSelfie = photo
@@ -766,7 +805,7 @@ final class AppModel: ObservableObject {
                            text: String? = nil, photo: Data? = nil) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.isDemoSession else { return }
-            self.handle(HandshakeMessage(type: type, from: Data(), text: text, photo: photo), from: id)
+            self.handle(HandshakeMessage(type: type, seq: 0, text: text, photo: photo), from: id)
         }
     }
 
@@ -824,6 +863,7 @@ final class AppModel: ObservableObject {
                 fakes.append(NearbyPerson(
                     id: UUID(),
                     rotatingID: Data((0..<RotatingID.length).map { _ in UInt8.random(in: 0...255) }),
+                    publicKey: Data((0..<SecureEnvelope.keyLength).map { _ in UInt8.random(in: 0...255) }),
                     firstName: name,
                     gender: gender,
                     interestedIn: [me.gender],
@@ -838,7 +878,7 @@ final class AppModel: ObservableObject {
         if let waver = fakes.last, screenshotScene == nil || screenshotScene == "wave" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
                 guard let self, self.sessionIsDemo else { return }
-                self.handle(HandshakeMessage(type: .wave, from: Data()), from: waver.id)
+                self.handle(HandshakeMessage(type: .wave, seq: 0), from: waver.id)
             }
         }
     }

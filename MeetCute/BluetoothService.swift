@@ -14,7 +14,8 @@ enum BluetoothEvent {
     case peerSignal(peripheralID: UUID, smoothedRSSI: Double)
     /// Not seen for 30 seconds, or it stopped offering the service.
     case peerLost(peripheralID: UUID)
-    case message(HandshakeMessage)
+    /// A sealed message arrived on our Handshake characteristic. Not yet authenticated.
+    case envelope(Data)
     case sendFailed(peripheralID: UUID, type: HandshakeMessage.Kind)
     /// Progress of a message that needs many writes (a selfie). 1 means delivered.
     case sendProgress(peripheralID: UUID, type: HandshakeMessage.Kind, fraction: Double)
@@ -44,7 +45,8 @@ final class BluetoothService: NSObject, ObservableObject {
     private static let sendTimeout: TimeInterval = 20
 
     var onEvent: ((BluetoothEvent) -> Void)?
-    /// Supplies the value of the ID characteristic. Nil while the toggle is off.
+    /// Supplies the value of the ID characteristic: the 16-byte rotating ID
+    /// followed by the 32-byte session public key. Nil while the toggle is off.
     var currentID: () -> Data? = { nil }
     /// Supplies the value of the Profile characteristic.
     var profilePayload: () -> Data? = { nil }
@@ -80,6 +82,7 @@ final class BluetoothService: NSObject, ObservableObject {
         var freshID: Data?
         var freshProfile: Data?
         var rotatingID: Data?
+        var publicKey: Data?
         var profileData: Data?
 
         var outbox: [Outgoing] = []
@@ -208,13 +211,14 @@ final class BluetoothService: NSObject, ObservableObject {
         }
     }
 
-    func send(_ message: HandshakeMessage, to peripheralID: UUID) {
-        guard let link = links[peripheralID], let payload = message.encoded() else {
-            onEvent?(.sendFailed(peripheralID: peripheralID, type: message.type))
+    /// Queue an already sealed message. `type` is only used for progress and failure reports.
+    func send(_ envelope: Data, type: HandshakeMessage.Kind, to peripheralID: UUID) {
+        guard let link = links[peripheralID] else {
+            onEvent?(.sendFailed(peripheralID: peripheralID, type: type))
             return
         }
         let deadline = Date().addingTimeInterval(BluetoothService.sendTimeout)
-        link.outbox.append(Outgoing(type: message.type, payload: payload, deadline: deadline))
+        link.outbox.append(Outgoing(type: type, payload: envelope, deadline: deadline))
         advance(link)
     }
 
@@ -553,16 +557,20 @@ extension BluetoothService: CBPeripheralDelegate {
         link.readsPending -= 1
         guard link.readsPending == 0 else { return }
 
-        guard let id = link.freshID, id.count == RotatingID.length, let profile = link.freshProfile else {
+        let expected = RotatingID.length + SecureEnvelope.keyLength
+        guard let identity = link.freshID, identity.count == expected, let profile = link.freshProfile else {
             fail(link, reason: "could not read ID and profile")
             return
         }
+        let id = Data(identity.prefix(RotatingID.length))
+        let publicKey = Data(identity.suffix(SecureEnvelope.keyLength))
         link.rotatingID = id
+        link.publicKey = publicKey
         link.profileData = profile
         link.needsRead = false
         link.failures = 0
         debugLog("Read peer \(shortName(link))")
-        onEvent?(.peerRead(PeerHandle(peripheralID: peripheral.identifier, rotatingID: id)))
+        onEvent?(.peerRead(PeerHandle(peripheralID: peripheral.identifier, rotatingID: id, publicKey: publicKey)))
         advance(link)
     }
 
@@ -670,11 +678,7 @@ extension BluetoothService: CBPeripheralManagerDelegate {
             guard request.offset == 0, let chunk = request.value,
                   let payload = reassembler.accept(chunk, from: request.central.identifier)
             else { continue }
-            guard let message = HandshakeMessage.decode(payload) else {
-                debugLog("Ignored an unreadable handshake message")
-                continue
-            }
-            onEvent?(.message(message))
+            onEvent?(.envelope(payload))
         }
     }
 }

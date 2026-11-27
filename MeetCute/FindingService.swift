@@ -76,7 +76,8 @@ final class FindingService: NSObject, ObservableObject {
 
     /// Call with the peer's `uwbToken` payload. Nil means the peer has no UWB.
     func receivePeerToken(_ data: Data?) {
-        guard let session, mode != .bluetoothOnly else { return }
+        // Only the first token counts; a later one cannot redirect a running session.
+        guard let session, mode == .waitingForPeer else { return }
         guard let data,
               let token = try? NSKeyedUnarchiver.unarchivedObject(ofClass: NIDiscoveryToken.self, from: data)
         else {

@@ -4,6 +4,8 @@ import Foundation
 struct PeerHandle: Equatable {
     let peripheralID: UUID
     let rotatingID: Data
+    /// The peer's session public key, read together with its rotating ID.
+    let publicKey: Data
 }
 
 /// Turns a nearby phone into a profile, or nil if that person must not be shown.

@@ -43,6 +43,8 @@ struct NearbyPerson: Identifiable, Equatable {
     /// The rotating ID changes underneath it without creating a new row.
     let id: UUID
     var rotatingID: Data
+    /// Session public key: what messages to and from this person are sealed with.
+    var publicKey: Data
     var firstName: String
     var gender: Gender
     /// Used for filtering only. Never shown.

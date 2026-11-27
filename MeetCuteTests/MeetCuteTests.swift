@@ -121,7 +121,7 @@ final class HandshakeTests: XCTestCase {
     private let sender = UUID()
 
     func testMessageRoundTrip() throws {
-        let message = HandshakeMessage(type: .uwbToken, from: Data(repeating: 1, count: 16), token: Data(repeating: 9, count: 400))
+        let message = HandshakeMessage(type: .uwbToken, seq: 7, token: Data(repeating: 9, count: 400))
         let data = try XCTUnwrap(message.encoded())
         XCTAssertEqual(HandshakeMessage.decode(data), message)
 
@@ -130,7 +130,7 @@ final class HandshakeTests: XCTestCase {
     }
 
     func testUnknownTypeIsRejected() {
-        let data = Data(#"{"type":"poke","from":"AAAA"}"#.utf8)
+        let data = Data(#"{"type":"poke","seq":1}"#.utf8)
         XCTAssertNil(HandshakeMessage.decode(data))
     }
 
@@ -189,7 +189,7 @@ final class HandshakeTests: XCTestCase {
 
     func testSelfieSizedMessageSurvivesChunking() throws {
         let photo = Data((0..<40_000).map { _ in UInt8.random(in: 0...255) })
-        let message = HandshakeMessage(type: .photo, from: Data(repeating: 3, count: 16), photo: photo)
+        let message = HandshakeMessage(type: .photo, seq: 3, photo: photo)
         let payload = try XCTUnwrap(message.encoded())
         let chunks = HandshakeChunker.split(payload, messageID: 9, maxChunkSize: 182)
         XCTAssertGreaterThan(chunks.count, 255)
@@ -197,6 +197,58 @@ final class HandshakeTests: XCTestCase {
         let reassembler = HandshakeReassembler()
         let result = chunks.compactMap { reassembler.accept($0, from: sender) }.last
         XCTAssertEqual(result.flatMap(HandshakeMessage.decode), message)
+    }
+}
+
+final class SecureEnvelopeTests: XCTestCase {
+    private let alice = Curve25519.KeyAgreement.PrivateKey()
+    private let bob = Curve25519.KeyAgreement.PrivateKey()
+    private let mallory = Curve25519.KeyAgreement.PrivateKey()
+    private let secret = Data("wave".utf8)
+
+    private func publicKey(_ key: Curve25519.KeyAgreement.PrivateKey) -> Data {
+        key.publicKey.rawRepresentation
+    }
+
+    func testRoundTripAndSenderIsNamed() throws {
+        let envelope = try XCTUnwrap(SecureEnvelope.seal(secret, from: bob, to: publicKey(alice)))
+        XCTAssertEqual(SecureEnvelope.senderKey(of: envelope), publicKey(bob))
+        XCTAssertEqual(SecureEnvelope.open(envelope, me: alice), secret)
+        XCTAssertNil(envelope.range(of: secret), "the message must not travel in the clear")
+    }
+
+    func testCannotForgeAnotherSender() throws {
+        // Mallory knows Bob's public key (anyone can read it) but not his private key.
+        let fromMallory = try XCTUnwrap(SecureEnvelope.seal(secret, from: mallory, to: publicKey(alice)))
+        let forged = publicKey(bob) + fromMallory.dropFirst(SecureEnvelope.keyLength)
+        XCTAssertNil(SecureEnvelope.open(forged, me: alice))
+    }
+
+    func testCannotBounceAMessageBackAtItsSender() throws {
+        // Alice's own message to Bob, relabelled as coming from Bob.
+        let toBob = try XCTUnwrap(SecureEnvelope.seal(secret, from: alice, to: publicKey(bob)))
+        let reflected = publicKey(bob) + toBob.dropFirst(SecureEnvelope.keyLength)
+        XCTAssertNil(SecureEnvelope.open(reflected, me: alice))
+        XCTAssertNil(SecureEnvelope.open(toBob, me: alice))
+    }
+
+    func testOnlyTheRecipientCanOpen() throws {
+        let toAlice = try XCTUnwrap(SecureEnvelope.seal(secret, from: bob, to: publicKey(alice)))
+        XCTAssertNil(SecureEnvelope.open(toAlice, me: mallory))
+    }
+
+    func testTamperingIsDetected() throws {
+        var envelope = try XCTUnwrap(SecureEnvelope.seal(secret, from: bob, to: publicKey(alice)))
+        envelope[envelope.count - 1] ^= 0x01
+        XCTAssertNil(SecureEnvelope.open(envelope, me: alice))
+        XCTAssertNil(SecureEnvelope.open(Data(count: 10), me: alice))
+        XCTAssertNil(SecureEnvelope.seal(secret, from: bob, to: Data(count: 5)))
+    }
+
+    func testIdentityPayloadSplitsIntoIDAndKey() {
+        let session = Session(duration: 60)
+        XCTAssertEqual(session.publicKey.count, SecureEnvelope.keyLength)
+        XCTAssertNotEqual(session.publicKey, Session(duration: 60).publicKey)
     }
 }
 
@@ -338,14 +390,14 @@ final class ResolverTests: XCTestCase {
         )
         var names: [String] = []
         for id in peers.keys {
-            let handle = PeerHandle(peripheralID: id, rotatingID: Data(count: 16))
+            let handle = PeerHandle(peripheralID: id, rotatingID: Data(count: 16), publicKey: Data(count: 32))
             if let profile = try await resolver.resolve(peer: handle) {
                 names.append(profile.firstName)
             }
         }
         XCTAssertEqual(names, ["Sam"])
 
-        let unknown = PeerHandle(peripheralID: UUID(), rotatingID: Data(count: 16))
+        let unknown = PeerHandle(peripheralID: UUID(), rotatingID: Data(count: 16), publicKey: Data(count: 32))
         let missing = try await resolver.resolve(peer: unknown)
         XCTAssertNil(missing)
     }

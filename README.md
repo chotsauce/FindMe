@@ -81,7 +81,7 @@ Phones are A and B. Keep both apps open and in the foreground unless the scenari
 | 17 | Both pocketed | Both toggles on, both phones locked, then walk into range | Record whether either phone notifies, and after how long |
 | 18 | Pocket: expiry | Debug: 2-minute timer, toggle on, lock A for 3 min, B looks at its list | A is not listed, or drops off as soon as B's phone tries to read it |
 
-If something fails, open Settings, Debug panel on both phones and use **Share log**.
+If something fails, open Settings, Debug panel on both phones and use **Share log**. The debug panel only exists in Debug builds, which is what Xcode's Run button installs.
 
 Things to expect:
 
@@ -107,11 +107,12 @@ Things to expect:
 
 Design choices that the spec left open:
 
-- **Two connections per pair.** Each phone *sends* by writing to the other phone's Handshake characteristic and *receives* on its own. Every message carries the sender's current rotating ID, which the receiver matches against the IDs it has read. If the ID is unknown (the sender just rotated or restarted), the receiver re-reads everyone's ID and retries for up to 15 seconds.
+- **Two connections per pair.** Each phone *sends* by writing to the other phone's Handshake characteristic and *receives* on its own.
+- **Messages are encrypted and authenticated.** Each session has a fresh Curve25519 key pair; the public key is served next to the rotating ID. Every message is sealed with ChaCha20-Poly1305 under a key derived by X25519 between the two phones, with both public keys bound in and a per-sender counter. A third device in range cannot read a bio or selfie in transit, cannot send a message in someone else's name, cannot bounce a message back at its sender, and cannot replay a recorded one. If the sender's key is unknown (it just restarted its session), the receiver re-reads everyone and retries for up to 15 seconds.
 - **Handshake is write-only.** The spec listed "write, notify", but with the rule above nothing is ever notified, so the characteristic does not offer it.
 - **The advertisement holds the service UUID only.** No local name, no profile data.
-- **Declines are silent.** The decliner's phone does send a `decline` message so the waver's phone can drop the connection, but the waver's screen keeps showing "Waved" until the 2-minute timeout, exactly as if nobody answered.
+- **Declines are silent.** "Not now" sends nothing at all, for waves and for every request, so even a modified app on the other phone cannot tell it from no answer.
 - **The bio is never broadcast.** The Profile characteristic serves first name, gender and "interested in" only. The bio travels in a handshake message to one person after both agree.
-- **What "verified" means for a selfie.** The TrueDepth camera confirms a real 3D face is in front of the phone at capture time. It does not confirm identity, and iOS cannot block screenshots, only report them. The phone-to-phone messages are not end-to-end encrypted in this prototype.
+- **What "verified" means for a selfie.** The TrueDepth camera confirms a real 3D face is in front of the phone at capture time. It does not confirm identity, and iOS cannot block screenshots, only report them. These checks run on the sender's phone, so they hold only if the other person is running the real app: someone with a modified app could send any image, keep yours, or suppress the screenshot alert. Closing that needs Apple's App Attest and a server, which is outside this prototype.
 - **Selfies are small.** About 480 pixels wide and under 40 KB so they cross Bluetooth in a few seconds; a progress bar shows while sending.
 - **No UWB on one phone.** The finding screen still opens and shows the Bluetooth distance label with no arrow.

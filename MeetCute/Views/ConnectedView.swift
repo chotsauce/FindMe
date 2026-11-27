@@ -27,7 +27,7 @@ struct ConnectedView: View {
                 } header: {
                     Text("Live selfie")
                 } footer: {
-                    Text("Taken now with the front camera, which checks for a real face. Shown once for \(Connection.selfieViewSeconds) seconds and never saved. You are told if a screenshot is taken.")
+                    Text("Yours is taken now with the front camera, which checks for a real face, and MeetCute shows theirs once for \(Connection.selfieViewSeconds) seconds without saving it. That is only as reliable as the app on the other phone, so treat a selfie as a hint, not proof.")
                 }
 
                 Section {

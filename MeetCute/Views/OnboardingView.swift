@@ -484,7 +484,7 @@ struct GroundRules: View {
             RulePoint(icon: "arrow.left.arrow.right", title: "You share in step",
                       detail: "Bios and selfies only swap when you both agree, and both go at the same moment.")
             RulePoint(icon: "camera", title: "Selfies are live and they vanish",
-                      detail: "Taken on the spot, shown once for ten seconds, never saved. You are told if someone takes a screenshot.")
+                      detail: "Taken on the spot, shown once for ten seconds, and never saved by MeetCute. You are told if a screenshot is taken.")
             RulePoint(icon: "clock", title: "You are only visible when you choose",
                       detail: "Off by default, and it switches itself off after two hours.")
         }
