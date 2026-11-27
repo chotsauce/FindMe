@@ -86,7 +86,7 @@ If something fails, open Settings, Debug panel on both phones and use **Share lo
 Things to expect:
 
 - Phone-to-phone UWB ranging only works while both apps are in the foreground. Backgrounding the app ends the finding session on both phones.
-- The arrow only appears while the other phone is inside a cone in front of yours. If the arrow never appears on newer iPhones, turn on **Camera assistance for direction** in the debug panel on both phones and start a new finding session.
+- On newer iPhones the arrow needs the camera: the phone combines distance changes with camera motion tracking to work out direction. The app turns this on automatically where the phone needs it, asks for camera access at the first meet, and shows no arrow until it has a real direction. Hold the phone upright with the back camera uncovered and sweep it slowly left and right.
 - Editing your profile turns the toggle off. The other phone picks up the change the next time it reads your profile (on first sight, or when the ID rotates).
 
 ## How it works

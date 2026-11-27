@@ -227,7 +227,7 @@ struct OnboardingView: View {
                         .font(.footnote.weight(.semibold))
                     Label("Nearby Interaction, to point you to someone once you have both agreed to meet.",
                           systemImage: "location.north.line")
-                    Label("Camera, only if you both agree to swap live selfies.", systemImage: "camera")
+                    Label("Camera, if you both agree to swap live selfies, and on newer iPhones to work out which way to walk when you meet.", systemImage: "camera")
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

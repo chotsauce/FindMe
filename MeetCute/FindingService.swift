@@ -29,12 +29,22 @@ final class FindingService: NSObject, ObservableObject {
     /// Radians, positive to the right. Nil when the peer is outside the direction cone.
     @Published private(set) var horizontalAngle: Float?
     @Published private(set) var stateText = "Idle"
+    /// True while the camera is helping to work out direction.
+    @Published private(set) var usingCamera = false
     /// Goes up by one each time the distance drops below 3 m, 1 m or 0.3 m. Drives the haptic tick.
     @Published private(set) var tickCount = 0
 
     /// Called when the session ends for a reason other than `stop()`.
     var onEnded: ((String) -> Void)?
+    /// Debug switch: use the camera even on a phone that can measure direction without it.
     var cameraAssistance = false
+
+    /// Newer iPhones cannot measure direction to another phone from the radio
+    /// alone; they work it out from distance changes plus camera motion tracking.
+    static var needsCameraForDirection: Bool {
+        let capabilities = NISession.deviceCapabilities
+        return !capabilities.supportsDirectionMeasurement && capabilities.supportsCameraAssistance
+    }
 
     private var session: NISession?
     private var configuration: NINearbyPeerConfiguration?
@@ -89,9 +99,11 @@ final class FindingService: NSObject, ObservableObject {
             return
         }
         let configuration = NINearbyPeerConfiguration(peerToken: token)
-        if cameraAssistance, NISession.deviceCapabilities.supportsCameraAssistance {
+        let forced = cameraAssistance && NISession.deviceCapabilities.supportsCameraAssistance
+        if forced || FindingService.needsCameraForDirection {
             configuration.isCameraAssistanceEnabled = true
         }
+        usingCamera = configuration.isCameraAssistanceEnabled
         self.configuration = configuration
         session.run(configuration)
         mode = .ranging
@@ -108,6 +120,7 @@ final class FindingService: NSObject, ObservableObject {
         configuration = nil
         distance = nil
         horizontalAngle = nil
+        usingCamera = false
         mode = .idle
         stateText = "Idle"
     }

@@ -48,10 +48,14 @@ struct FindingView: View {
                         .animation(.easeOut(duration: 0.15), value: angle)
                         .accessibilityLabel("Direction arrow")
                 } else {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 120, weight: .bold))
-                        .foregroundStyle(.quaternary)
-                        .accessibilityHidden(true)
+                    // No arrow at all until there is a real direction, so a still
+                    // arrow is never mistaken for "straight ahead".
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.system(size: 80, weight: .regular))
+                        .foregroundStyle(.secondary)
+                        .symbolEffect(.variableColor.iterative)
+                        .frame(height: 120)
+                        .accessibilityLabel("Working out the direction")
                 }
 
                 if let distance = finder.distance {
@@ -66,7 +70,9 @@ struct FindingView: View {
                 }
 
                 if finder.horizontalAngle == nil {
-                    Text("Hold your phone upright and move it slowly")
+                    Text(finder.usingCamera
+                         ? "To get the arrow, hold your phone upright with the back camera uncovered and sweep it slowly left and right"
+                         : "Hold your phone upright and move it slowly")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }

@@ -11,7 +11,7 @@ struct DebugPanelView: View {
             Section("Switches") {
                 Toggle("60-second ID rotation", isOn: $model.shortRotation)
                 Toggle("2-minute toggle timer", isOn: $model.shortTimer)
-                Toggle("Camera assistance for direction", isOn: $model.cameraAssistance)
+                Toggle("Force camera assistance for direction", isOn: $model.cameraAssistance)
                 Toggle("Demo mode (fake people, no Bluetooth)", isOn: $model.demoMode)
                 Text("The timer, camera and demo switches apply the next time the toggle is turned on or a finding session starts.")
                     .font(.footnote)
@@ -42,6 +42,7 @@ struct DebugPanelView: View {
 
             Section("Nearby Interaction") {
                 LabeledContent("UWB supported", value: FindingService.supportsUWB ? "yes" : "no")
+                LabeledContent("Direction needs camera", value: FindingService.needsCameraForDirection ? "yes" : "no")
                 LabeledContent("State", value: finder.stateText)
             }
 
