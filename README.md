@@ -8,13 +8,24 @@ MeetCute lets two people who are both "open to a meet cute" find each other: Blu
 
 1. **Onboarding.** Welcome, how it works, first name, "I am a ... looking for ...", short bio, ground rules with the 18+ confirmation, then a permission primer.
 2. **Toggle.** "Open to a meet cute".
-3. **Nearby.** First names of compatible people in range.
-4. **Wave / wave back.** A mutual wave connects the two phones. Nothing else is shared yet.
-5. **Connected.** Either person can ask for any of these; each only happens if the other agrees, and "Not now" is silent:
+3. **Who you are visible to.** Either everyone nearby with the same purpose ("Dating", which applies the two-way gender filter, or "Meeting people", which does not), or only the guests of an event you have joined.
+4. **Nearby.** First names of compatible people in range.
+5. **Wave / wave back.** A mutual wave connects the two phones. Nothing else is shared yet.
+6. **Connected.** Either person can ask for any of these; each only happens if the other agrees, and "Not now" is silent:
    - **Swap bios.** Both bios are sent at the same moment.
    - **Swap live selfies.** Each person takes a selfie on the spot. The front (TrueDepth / Face ID) camera must be tracking a real three-dimensional face or the shutter stays disabled. The other person's selfie can only be opened after yours has been sent, is shown once for 10 seconds, and is never written to disk. If a screenshot or screen recording happens while it is on screen, the person in the photo gets an alert.
    - **Meet now.** Works without swapping anything, so the first look can be in person.
-6. **Finding.** Distance and arrow until either person taps End.
+7. **Finding.** Distance and arrow until either person taps End. The first time someone asks or agrees to meet, a safety screen is shown first.
+
+### Events
+
+A host taps **Host an event**, names it, and chooses what it is for. The app shows a QR code and a 7-character code. Guests tap **Join an event** and scan or type it. The Bluetooth service a phone advertises and scans for is derived from the event code, so guests only discover each other and are invisible to everyone else. An event sets the purpose for all its guests and lapses after 24 hours.
+
+### Safety, blocking and terms
+
+- **Staying safe** is shown before the first meet and kept in Settings.
+- **Block** (on a person's sheet and on the connected screen) hides someone and ignores everything they send. With no accounts, a block only lasts until one of you starts a new session.
+- **Terms of Service and Privacy Policy** are accepted on the ground-rules step of onboarding and readable in Settings. They are drafts: see `docs/TERMS_DRAFT.md`, `docs/PRIVACY_DRAFT.md` and `docs/DATA_INVENTORY.md`, written for a lawyer to review.
 
 ### With the phone in a pocket
 
@@ -79,6 +90,13 @@ Phones are A and B. Keep both apps open and in the foreground unless the scenari
 | 15 | Pocket: wave | B locks the phone with the toggle on, A waves | B gets a "waved at you" notification |
 | 16 | Pocket: nearby | A locks the phone with the toggle on, then B turns its toggle on | A gets an "is nearby" notification (note how long it takes) |
 | 17 | Both pocketed | Both toggles on, both phones locked, then walk into range | Record whether either phone notifies, and after how long |
+| 19 | Event | A hosts an event and shows the QR code, B scans it, both toggles on | Each lists the other |
+| 20 | Event isolation | B leaves the event, both toggles on | Neither lists the other |
+| 21 | Typed code | B joins by typing the code instead of scanning | Same as 19 |
+| 22 | Meeting people | No event, both set to "Meeting people", profiles that would fail the dating filter | Each lists the other, with no gender shown |
+| 23 | Mixed purpose | One on "Dating", one on "Meeting people" | Neither lists the other |
+| 24 | Safety screen | First tap on Meet now, or first accept of a meet | "Before you meet" appears once, then never again |
+| 25 | Block | A blocks B | B vanishes from A's list and A ignores B until either toggles off and on |
 | 18 | Pocket: expiry | Debug: 2-minute timer, toggle on, lock A for 3 min, B looks at its list | A is not listed, or drops off as soon as B's phone tries to read it |
 
 If something fails, open Settings, Debug panel on both phones and use **Share log**. The debug panel only exists in Debug builds, which is what Xcode's Run button installs.
@@ -98,6 +116,8 @@ Things to expect:
 | `Handshake.swift` | Wave / waveBack / decline / uwbToken / end messages, chunking and reassembly |
 | `BluetoothService.swift` | Peripheral role (advertise, serve ID and Profile, receive handshake writes) and central role (scan, read, send) |
 | `ProfileResolver.swift` | `ProfileResolver` protocol and `LocalResolver`. A server-backed resolver can replace it without touching the views |
+| `Event.swift` | Event codes, QR payload, and the per-event Bluetooth service |
+| `LegalText.swift` | In-app copies of the draft Terms and Privacy Policy |
 | `Connection.swift` | The connected stage: the request / accept / lapse rules for bio, selfie and meet |
 | `SelfieCamera.swift` | Live selfie capture with the TrueDepth real-face check |
 | `Notifier.swift` | Local notifications when the app is in the background |

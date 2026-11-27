@@ -249,7 +249,7 @@ final class AppModel: ObservableObject {
             lastWindow = currentWindow
             isOpen = true
             notice = nil
-            if notificationsEnabled {
+            if notificationsEnabled, screenshotScene == nil {
                 notifier.requestPermission()
             }
             debugLog("Toggle on for \(Int(duration / 60)) min" + (sessionIsDemo ? " (demo mode)" : ""))
