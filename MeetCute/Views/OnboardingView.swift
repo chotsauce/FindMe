@@ -20,6 +20,8 @@ struct OnboardingView: View {
     @State private var bio = ""
     @State private var isAdult = false
     @State private var finishing = false
+    @State private var showingTerms = false
+    @State private var showingPrivacy = false
     @FocusState private var typing: Bool
 
     private var trimmedName: String {
@@ -68,7 +70,7 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
                 Text("Meet someone who is actually here.")
                     .font(.system(size: 38, weight: .bold))
-                Text("No swiping, no feed. When you are out and open to it, MeetCute tells you who nearby feels the same.")
+                Text("No swiping, no feed. When you are out and open to it, MeetCute tells you who nearby feels the same. You choose what to share, and a no is always silent.")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .padding(.top, 14)
@@ -204,8 +206,24 @@ struct OnboardingView: View {
                 GroundRules()
             }
         } footer: {
-            Toggle("I am 18 or older", isOn: $isAdult)
-                .font(.headline)
+            HStack(spacing: 24) {
+                Button("Read the Terms") { showingTerms = true }
+                Button("Read the Privacy Policy") { showingPrivacy = true }
+            }
+            .font(.footnote.weight(.semibold))
+            .frame(minHeight: 44)
+            .sheet(isPresented: $showingTerms) {
+                NavigationStack {
+                    LegalDocumentView(title: "Terms of Service", text: LegalText.terms)
+                }
+            }
+            .sheet(isPresented: $showingPrivacy) {
+                NavigationStack {
+                    LegalDocumentView(title: "Privacy Policy", text: LegalText.privacy)
+                }
+            }
+            Toggle("I am 18 or older and I agree to the Terms and Privacy Policy", isOn: $isAdult)
+                .font(.subheadline.weight(.semibold))
                 .padding(16)
                 .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
             PrimaryButton(title: "I agree, continue") { go(.permissions) }
@@ -258,6 +276,7 @@ struct OnboardingView: View {
     private func finish(askPermissions: Bool) {
         guard let gender else { return }
         let profile = Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: bio)
+        model.acceptTerms()
         guard askPermissions else {
             model.saveProfile(profile)
             return

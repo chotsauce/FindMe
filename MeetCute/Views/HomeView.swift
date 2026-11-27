@@ -5,6 +5,9 @@ struct HomeView: View {
     @State private var selected: SelectedPerson?
     @State private var showingSettings = false
     @State private var showingDebug = false
+    @State private var showingJoin = false
+    @State private var showingHost = false
+    @State private var showingEventQR = false
 
     private struct SelectedPerson: Identifiable {
         let id: UUID
@@ -50,6 +53,8 @@ struct HomeView: View {
                 }
             }
 
+            eventSection
+
             if !model.isOpen {
                 Section {
                     Label("Turns itself off after two hours.", systemImage: "clock")
@@ -71,7 +76,7 @@ struct HomeView: View {
                         Button {
                             selected = SelectedPerson(id: person.id)
                         } label: {
-                            PersonRow(person: person, wave: model.waves[person.id])
+                            PersonRow(person: person, wave: model.waves[person.id], showGender: model.purpose == .dating)
                         }
                     }
                 }
@@ -92,6 +97,17 @@ struct HomeView: View {
             PersonSheet(personID: selection.id)
                 .presentationDetents([.medium])
         }
+        .sheet(isPresented: $showingJoin) {
+            JoinEventView()
+        }
+        .sheet(isPresented: $showingHost) {
+            HostEventView()
+        }
+        .sheet(isPresented: $showingEventQR) {
+            if let event = model.event {
+                EventQRView(event: event)
+            }
+        }
         .navigationDestination(isPresented: $showingSettings) {
             SettingsView()
         }
@@ -105,7 +121,60 @@ struct HomeView: View {
             case "person": selected = model.people.first.map { SelectedPerson(id: $0.id) }
             case "settings": showingSettings = true
             case "debug": showingDebug = true
+            case "event-qr": showingEventQR = true
             default: break
+            }
+        }
+    }
+
+    /// Who you are visible to: an event, or everyone nearby with the same purpose.
+    @ViewBuilder
+    private var eventSection: some View {
+        if let event = model.event {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(event.name)
+                        .font(.headline)
+                    Text("\(event.purpose.label) · code \(event.displayCode)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Show QR code for guests") {
+                    showingEventQR = true
+                }
+                Button("Leave event", role: .destructive) {
+                    model.leaveEvent()
+                }
+            } header: {
+                Text("Event")
+            } footer: {
+                Text("You only see, and are only seen by, people in this event.")
+            }
+        } else {
+            Section {
+                Picker("I am here for", selection: Binding(get: { model.purpose }, set: { model.setPurpose($0) })) {
+                    ForEach(Purpose.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("I am here for")
+            } footer: {
+                Text(model.purpose == .dating
+                     ? "You see people you are looking for, who are also looking for someone like you."
+                     : "You see everyone nearby who is also here to meet people, whatever their gender.")
+            }
+
+            Section {
+                Button("Join an event") {
+                    showingJoin = true
+                }
+                Button("Host an event") {
+                    showingHost = true
+                }
+            } footer: {
+                Text("At an event, guests only see each other. The host shows a QR code to join.")
             }
         }
     }
@@ -125,6 +194,7 @@ struct HomeView: View {
 struct PersonRow: View {
     let person: NearbyPerson
     let wave: Wave?
+    var showGender = true
 
     var body: some View {
         HStack {
@@ -132,7 +202,7 @@ struct PersonRow: View {
                 Text(person.firstName)
                     .font(.headline)
                     .foregroundStyle(Color.primary)
-                Text("\(person.gender.label) · \(person.distanceLabel.rawValue)")
+                Text(showGender ? "\(person.gender.label) · \(person.distanceLabel.rawValue)" : person.distanceLabel.rawValue)
                     .font(.subheadline)
                     .foregroundStyle(Color.secondary)
             }

@@ -6,6 +6,7 @@ struct ConnectedView: View {
     let connection: Connection
     @State private var takingSelfie = false
     @State private var viewingSelfie: Data?
+    @State private var showingSafety = false
 
     private var name: String { connection.firstName }
 
@@ -42,12 +43,21 @@ struct ConnectedView: View {
                     Button("Leave", role: .destructive) {
                         model.leaveConnection()
                     }
+                    Button("Leave and block \(name)", role: .destructive) {
+                        model.block(connection.peerID)
+                    }
                 }
             }
             .navigationTitle(name)
         }
         .sheet(isPresented: $takingSelfie) {
             SelfieCaptureView()
+        }
+        .sheet(isPresented: $showingSafety) {
+            SafetySheet {
+                model.markSafetySeen()
+                model.request(.meet)
+            }
         }
         .fullScreenCover(item: Binding(
             get: { viewingSelfie.map { SelfieItem(data: $0) } },
@@ -63,6 +73,15 @@ struct ConnectedView: View {
         .onChange(of: connection.theirSelfie == nil) { _, wiped in
             // The model wiped the photo (timer, backgrounding): drop the copy on screen too.
             if wiped { viewingSelfie = nil }
+        }
+    }
+
+    /// Asking or agreeing to meet goes through the safety screen the first time.
+    private func askToMeet() {
+        if model.hasSeenSafety {
+            model.request(.meet)
+        } else {
+            showingSafety = true
         }
     }
 
@@ -82,7 +101,7 @@ struct ConnectedView: View {
             Label("Asked \(name) to swap bios", systemImage: "hourglass")
                 .foregroundStyle(.secondary)
         case .requestedByThem:
-            RequestPrompt(text: "\(name) would like to swap bios", accept: "Swap bios", kind: .bio)
+            RequestPrompt(text: "\(name) would like to swap bios", accept: "Swap bios", kind: .bio) { model.request(.bio) }
         case .agreed:
             if let theirBio = connection.theirBio {
                 Text(theirBio.isEmpty ? "\(name) has not written a bio." : theirBio)
@@ -104,7 +123,7 @@ struct ConnectedView: View {
             Label("Asked \(name) to swap selfies", systemImage: "hourglass")
                 .foregroundStyle(.secondary)
         case .requestedByThem:
-            RequestPrompt(text: "\(name) would like to swap live selfies", accept: "Swap selfies", kind: .photo)
+            RequestPrompt(text: "\(name) would like to swap live selfies", accept: "Swap selfies", kind: .photo) { model.request(.photo) }
         case .agreed:
             if connection.needsMySelfie {
                 Button {
@@ -139,7 +158,7 @@ struct ConnectedView: View {
         switch connection.meet.phase {
         case .idle:
             Button {
-                model.request(.meet)
+                askToMeet()
             } label: {
                 Label("Meet now", systemImage: "location.north.line.fill")
                     .frame(maxWidth: .infinity)
@@ -152,7 +171,7 @@ struct ConnectedView: View {
             Label("Asked \(name) to meet", systemImage: "hourglass")
                 .foregroundStyle(.secondary)
         case .requestedByThem:
-            RequestPrompt(text: "\(name) would like to meet now", accept: "Meet", kind: .meet)
+            RequestPrompt(text: "\(name) would like to meet now", accept: "Meet", kind: .meet) { askToMeet() }
         case .agreed:
             Label("Starting…", systemImage: "location.north.line.fill")
                 .foregroundStyle(.secondary)
@@ -166,6 +185,7 @@ private struct RequestPrompt: View {
     let text: String
     let accept: String
     let kind: ExchangeKind
+    let onAccept: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -174,7 +194,7 @@ private struct RequestPrompt: View {
             HStack(spacing: 12) {
                 Button("Not now") { model.declineRequest(kind) }
                     .buttonStyle(.bordered)
-                Button(accept) { model.request(kind) }
+                Button(accept) { onAccept() }
                     .buttonStyle(.borderedProminent)
             }
         }

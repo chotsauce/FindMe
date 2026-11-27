@@ -44,7 +44,7 @@ jobs:
           xcrun simctl install "$SIM_UDID" build/Build/Products/Debug-iphonesimulator/MeetCute.app
           xcrun simctl status_bar "$SIM_UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
           mkdir -p docs/screenshots
-          for scene in onboarding onboarding-how onboarding-name onboarding-about onboarding-bio onboarding-rules onboarding-permissions home-off home-on wave person connected-new connected finding settings debug; do
+          for scene in onboarding onboarding-how onboarding-name onboarding-about onboarding-bio onboarding-rules onboarding-permissions home-off home-on event event-qr wave person connected-new connected finding settings debug; do
             xcrun simctl launch "$SIM_UDID" com.example.MeetCute -screenshot "$scene"
             if [ "$scene" = "wave" ]; then sleep 12; else sleep 5; fi
             xcrun simctl io "$SIM_UDID" screenshot "docs/screenshots/$scene.png"

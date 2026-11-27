@@ -21,15 +21,32 @@ enum Gender: String, Codable, CaseIterable, Identifiable, Hashable {
     }
 }
 
+/// Why someone has their toggle on. People only see others with the same purpose.
+enum Purpose: String, Codable, CaseIterable, Identifiable, Hashable {
+    case dating
+    case people
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .dating: return "Dating"
+        case .people: return "Meeting people"
+        }
+    }
+}
+
 struct Profile: Codable, Equatable {
     var firstName: String
     var gender: Gender
     var interestedIn: Set<Gender>
     /// Never broadcast. Sent to one person only after both agree to swap bios.
     var bio: String = ""
+    /// Dating applies the two-way gender filter. Meeting people shows everyone with the same purpose.
+    var purpose: Purpose = .dating
 
     enum CodingKeys: String, CodingKey {
-        case firstName, gender, interestedIn, bio
+        case firstName, gender, interestedIn, bio, purpose
     }
 
     static let maxNameLength = 30
@@ -40,7 +57,7 @@ struct Profile: Codable, Equatable {
     func sanitized() -> Profile? {
         let name = String(firstName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Profile.maxNameLength))
         guard !name.isEmpty, !interestedIn.isEmpty else { return nil }
-        return Profile(firstName: name, gender: gender, interestedIn: interestedIn, bio: Profile.cleanBio(bio))
+        return Profile(firstName: name, gender: gender, interestedIn: interestedIn, bio: Profile.cleanBio(bio), purpose: purpose)
     }
 
     static func cleanBio(_ text: String) -> String {
@@ -49,7 +66,7 @@ struct Profile: Codable, Equatable {
 
     /// What the Profile characteristic serves to nearby phones: everything except the bio.
     var publicCopy: Profile {
-        Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: "")
+        Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: "", purpose: purpose)
     }
 }
 
@@ -60,12 +77,16 @@ extension Profile {
         gender = try container.decode(Gender.self, forKey: .gender)
         interestedIn = try container.decode(Set<Gender>.self, forKey: .interestedIn)
         bio = try container.decodeIfPresent(String.self, forKey: .bio) ?? ""
+        purpose = try container.decodeIfPresent(Purpose.self, forKey: .purpose) ?? .dating
     }
 }
 
-/// Two-way filter: each person must be interested in the other's gender.
+/// Both must be there for the same purpose. For dating, each person must also
+/// be interested in the other's gender.
 func isCompatible(_ me: Profile, _ them: Profile) -> Bool {
-    me.interestedIn.contains(them.gender) && them.interestedIn.contains(me.gender)
+    guard me.purpose == them.purpose else { return false }
+    if me.purpose == .people { return true }
+    return me.interestedIn.contains(them.gender) && them.interestedIn.contains(me.gender)
 }
 
 /// Stores the user's own profile on the device.

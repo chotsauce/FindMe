@@ -52,6 +52,48 @@ final class CompatibilityTests: XCTestCase {
         XCTAssertEqual(profile.interestedIn, [.woman])
     }
 
+    func testMeetingPeopleIgnoresGenderButNeedsSamePurpose() {
+        var a = profile(.woman, [.man])
+        var b = profile(.woman, [.man])
+        XCTAssertFalse(isCompatible(a, b))
+        a.purpose = .people
+        XCTAssertFalse(isCompatible(a, b), "one dating, one meeting people")
+        XCTAssertFalse(isCompatible(b, a))
+        b.purpose = .people
+        XCTAssertTrue(isCompatible(a, b))
+        XCTAssertEqual(a.sanitized()?.purpose, .people)
+        XCTAssertEqual(a.publicCopy.purpose, .people)
+    }
+
+    func testEventCodesAndQRPayload() throws {
+        let hosted = Event(name: "  Friday Mixer ", purpose: .people)
+        XCTAssertEqual(hosted.code.count, Event.codeLength)
+        XCTAssertEqual(hosted.purpose, .people)
+        XCTAssertEqual(hosted.name, "Friday Mixer")
+        XCTAssertEqual(Event(name: "Singles night", purpose: .dating).purpose, .dating)
+
+        let scanned = try XCTUnwrap(Event(qrPayload: hosted.qrPayload))
+        XCTAssertEqual(scanned, hosted)
+        XCTAssertEqual(scanned.serviceUUID, hosted.serviceUUID)
+
+        let typed = try XCTUnwrap(Event(typedCode: " pk7m-2qx "))
+        XCTAssertEqual(typed.code, "PK7M2QX")
+        XCTAssertEqual(typed.displayCode, "PK7M 2QX")
+        XCTAssertEqual(typed.name, "Event PK7M2QX")
+        XCTAssertNotEqual(typed.serviceUUID, hosted.serviceUUID)
+
+        XCTAssertNil(Event(typedCode: "ABC"))
+        XCTAssertNil(Event(typedCode: "XK7M2QX"), "must start with D or P")
+        XCTAssertNil(Event(typedCode: "PK7M2Q0"), "0 is not in the alphabet")
+        XCTAssertNil(Event(qrPayload: "https://example.com"))
+        XCTAssertNotNil(QRCode.image(for: hosted.qrPayload))
+    }
+
+    func testEventNameWithColonSurvivesQR() throws {
+        let hosted = Event(name: "Run club: Sunday", purpose: .people)
+        XCTAssertEqual(try XCTUnwrap(Event(qrPayload: hosted.qrPayload)).name, "Run club: Sunday")
+    }
+
     func testProfileSurvivesJSONRoundTrip() throws {
         let original = profile(.man, [.woman, .man])
         let data = try JSONEncoder().encode(original)

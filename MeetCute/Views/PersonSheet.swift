@@ -10,7 +10,7 @@ struct PersonSheet: View {
             if let person = model.person(personID) {
                 Text(person.firstName)
                     .font(.largeTitle.weight(.bold))
-                Text("\(person.gender.label) · \(person.distanceLabel.rawValue)")
+                Text(model.purpose == .dating ? "\(person.gender.label) · \(person.distanceLabel.rawValue)" : person.distanceLabel.rawValue)
                     .foregroundStyle(.secondary)
 
                 let wave = model.waves[personID]
@@ -45,8 +45,16 @@ struct PersonSheet: View {
                     .foregroundStyle(.secondary)
             }
 
-            Button("Close") {
-                dismiss()
+            HStack(spacing: 32) {
+                if model.person(personID) != nil {
+                    Button("Block", role: .destructive) {
+                        model.block(personID)
+                        dismiss()
+                    }
+                }
+                Button("Close") {
+                    dismiss()
+                }
             }
         }
         .padding(24)

@@ -41,6 +41,20 @@ struct SettingsView: View {
                 NavigationLink("How it works") {
                     HowItWorksView()
                 }
+                NavigationLink("Staying safe") {
+                    SafetyPage()
+                }
+            }
+
+            Section {
+                NavigationLink("Terms of Service") {
+                    LegalDocumentView(title: "Terms of Service", text: LegalText.terms)
+                }
+                NavigationLink("Privacy Policy") {
+                    LegalDocumentView(title: "Privacy Policy", text: LegalText.privacy)
+                }
+            } footer: {
+                Text("Both are drafts that have not been reviewed by a lawyer.")
             }
 
             Section {
@@ -129,7 +143,8 @@ struct EditProfileView: View {
 
             Section {
                 Button("Save") {
-                    model.saveProfile(Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: bio))
+                    let purpose = model.profile?.purpose ?? .dating
+                    model.saveProfile(Profile(firstName: firstName, gender: gender, interestedIn: interestedIn, bio: bio, purpose: purpose))
                     dismiss()
                 }
                 .disabled(!ProfileFields.isValid(firstName: firstName, interestedIn: interestedIn, bio: bio))

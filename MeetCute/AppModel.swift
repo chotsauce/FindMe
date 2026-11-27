@@ -23,6 +23,10 @@ final class AppModel: ObservableObject {
     /// Set after a mutual wave: the stage where bios, selfies and a meet can be agreed.
     @Published private(set) var connection: Connection?
     @Published private(set) var finding: FindingContext?
+    /// The hosted event this phone has joined, if any.
+    @Published private(set) var event: Event?
+    /// The safety screen is shown before the first meet.
+    @Published private(set) var hasSeenSafety: Bool
     /// Shown as an alert (for example when the other person screenshots your selfie).
     @Published var alertMessage: String?
     @Published private(set) var bluetoothProblem: String?
@@ -54,6 +58,10 @@ final class AppModel: ObservableObject {
         static let cameraAssistance = "debug.cameraAssistance"
         static let demoMode = "debug.demoMode"
         static let notificationsEnabled = "notificationsEnabled"
+        static let event = "event"
+        static let eventJoinedAt = "eventJoinedAt"
+        static let hasSeenSafety = "hasSeenSafety"
+        static let termsAccepted = "termsAcceptedVersion"
     }
 
     /// Set by the `-screenshot <scene>` launch argument. Puts the app straight into
@@ -71,12 +79,14 @@ final class AppModel: ObservableObject {
     private var lastSequence: [Data: UInt64] = [:]
     private var lastForcedRefresh = Date.distantPast
     private var isForeground = true
+    /// Public keys of people blocked in this run of the app.
+    private var blocked: Set<Data> = []
     /// A meet was agreed while the app was in the background; finding starts when it is opened.
     private var deferredFindingPeer: UUID?
     private var stashedPeerToken: (received: Bool, token: Data?) = (false, nil)
     private lazy var resolver: ProfileResolver = LocalResolver(
         profileData: { [weak self] id in self?.bluetooth.cachedProfileData(for: id) },
-        me: { [weak self] in self?.profile }
+        me: { [weak self] in self?.effectiveProfile }
     )
 
     init(defaults: UserDefaults = .standard) {
@@ -85,6 +95,7 @@ final class AppModel: ObservableObject {
         shortTimer = defaults.bool(forKey: Keys.shortTimer)
         cameraAssistance = defaults.bool(forKey: Keys.cameraAssistance)
         notificationsEnabled = defaults.object(forKey: Keys.notificationsEnabled) as? Bool ?? true
+        hasSeenSafety = defaults.bool(forKey: Keys.hasSeenSafety)
         #if targetEnvironment(simulator)
         // The Simulator has no Bluetooth, so default to fake people there.
         demoMode = defaults.object(forKey: Keys.demoMode) as? Bool ?? true
@@ -111,13 +122,16 @@ final class AppModel: ObservableObject {
             return id + session.publicKey
         }
         bluetooth.profilePayload = { [weak self] in
-            guard let self, !self.expireIfNeeded(), let profile = self.profile else { return nil }
+            guard let self, !self.expireIfNeeded(), let profile = self.effectiveProfile else { return nil }
             // The bio is never part of what nearby phones can read.
             return try? JSONEncoder().encode(profile.publicCopy)
         }
         bluetooth.onEvent = { [weak self] event in self?.handle(event) }
         finder.onEnded = { [weak self] reason in
             self?.endFinding(notifyPeer: true, notice: reason)
+        }
+        if screenshotScene == nil {
+            loadEvent()
         }
     }
 
@@ -135,6 +149,72 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The profile as other phones see it: in an event, the event decides the purpose.
+    var effectiveProfile: Profile? {
+        guard var current = profile else { return nil }
+        current.purpose = purpose
+        return current
+    }
+
+    var purpose: Purpose {
+        event?.purpose ?? profile?.purpose ?? .dating
+    }
+
+    func setPurpose(_ newPurpose: Purpose) {
+        guard var current = profile, current.purpose != newPurpose else { return }
+        current.purpose = newPurpose
+        saveProfile(current)
+    }
+
+    /// Recorded when onboarding is completed.
+    func acceptTerms() {
+        defaults.set(LegalText.version, forKey: Keys.termsAccepted)
+    }
+
+    func markSafetySeen() {
+        hasSeenSafety = true
+        defaults.set(true, forKey: Keys.hasSeenSafety)
+    }
+
+    // MARK: - Events
+
+    static let eventLifetime: TimeInterval = 24 * 60 * 60
+
+    func joinEvent(_ newEvent: Event) {
+        let wasOpen = isOpen
+        setOpen(false)
+        event = newEvent
+        if let data = try? JSONEncoder().encode(newEvent) {
+            defaults.set(data, forKey: Keys.event)
+            defaults.set(Date(), forKey: Keys.eventJoinedAt)
+        }
+        notice = wasOpen ? "Joined \(newEvent.name). Turn the toggle on again when you are ready." : nil
+        debugLog("Joined event \(newEvent.code)")
+    }
+
+    func leaveEvent() {
+        guard event != nil else { return }
+        setOpen(false)
+        event = nil
+        defaults.removeObject(forKey: Keys.event)
+        defaults.removeObject(forKey: Keys.eventJoinedAt)
+        notice = nil
+        debugLog("Left event")
+    }
+
+    private func loadEvent() {
+        guard let data = defaults.data(forKey: Keys.event),
+              let saved = try? JSONDecoder().decode(Event.self, from: data),
+              let joinedAt = defaults.object(forKey: Keys.eventJoinedAt) as? Date,
+              Date().timeIntervalSince(joinedAt) < AppModel.eventLifetime
+        else {
+            defaults.removeObject(forKey: Keys.event)
+            defaults.removeObject(forKey: Keys.eventJoinedAt)
+            return
+        }
+        event = saved
+    }
+
     func resetEverything() {
         setOpen(false)
         ProfileStore.clear(from: defaults)
@@ -143,6 +223,11 @@ final class AppModel: ObservableObject {
         shortTimer = false
         cameraAssistance = false
         notificationsEnabled = true
+        leaveEvent()
+        blocked = []
+        hasSeenSafety = false
+        defaults.removeObject(forKey: Keys.hasSeenSafety)
+        defaults.removeObject(forKey: Keys.termsAccepted)
         #if !targetEnvironment(simulator)
         demoMode = false
         #endif
@@ -175,6 +260,7 @@ final class AppModel: ObservableObject {
             if sessionIsDemo {
                 startDemo()
             } else {
+                bluetooth.setEventService(event?.serviceUUID)
                 bluetooth.start()
             }
         } else {
@@ -501,6 +587,20 @@ final class AppModel: ObservableObject {
         send(.screenshot, to: current.peerID)
     }
 
+    /// Hide someone and ignore everything they send, until one of you starts a
+    /// new session. There are no accounts, so a block cannot last longer than that.
+    func block(_ id: UUID) {
+        guard let target = person(id) else { return }
+        blocked.insert(target.publicKey)
+        debugLog("Blocked \(target.firstName)")
+        if finding?.peerID == id {
+            endFinding(notifyPeer: true, notice: nil)
+        } else if connection?.peerID == id {
+            leaveConnection()
+        }
+        removePerson(id, notice: nil)
+    }
+
     func leaveConnection() {
         guard let current = connection, finding == nil else { return }
         send(.leave, to: current.peerID)
@@ -597,6 +697,10 @@ final class AppModel: ObservableObject {
 
     private func apply(_ profile: Profile?, for handle: PeerHandle) {
         guard isOpen, !sessionIsDemo else { return }
+        if blocked.contains(handle.publicKey) {
+            removePerson(handle.peripheralID, notice: nil)
+            return
+        }
         guard let profile else {
             // Fails the filter (or no longer passes it): never in the list.
             removePerson(handle.peripheralID, notice: nil)
@@ -678,6 +782,9 @@ final class AppModel: ObservableObject {
     /// holding the private key of a person in our list can get past this.
     private func receive(_ envelope: Data, receivedAt: Date = Date()) {
         guard isOpen, let session, let senderKey = SecureEnvelope.senderKey(of: envelope) else { return }
+        if blocked.contains(senderKey) {
+            return
+        }
         guard let sender = people.first(where: { $0.publicKey == senderKey }) else {
             // Unknown key: the sender may have just restarted its session.
             // Re-read everyone and try again when the reads come back.
@@ -832,6 +939,9 @@ final class AppModel: ObservableObject {
     /// Called by Home once it is on screen when a screenshot scene was requested.
     func enterScreenshotScene() {
         guard let scene = screenshotScene, scene != "onboarding", scene != "home-off" else { return }
+        if scene.hasPrefix("event"), let sample = Event(typedCode: "PK7M2QX", name: "Friday Mixer") {
+            joinEvent(sample)
+        }
         setOpen(true)
         guard let first = people.first else { return }
         switch scene {
@@ -858,7 +968,7 @@ final class AppModel: ObservableObject {
         ]
         var fakes: [NearbyPerson] = []
         let signal: [Double] = [-52, -71, -86]
-        for gender in Gender.allCases where me.interestedIn.contains(gender) {
+        for gender in Gender.allCases where purpose == .people || me.interestedIn.contains(gender) {
             for name in names[gender] ?? [] where fakes.count < 3 {
                 fakes.append(NearbyPerson(
                     id: UUID(),

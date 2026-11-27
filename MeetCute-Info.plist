@@ -12,6 +12,6 @@
 		<string>bluetooth-peripheral</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>MeetCute uses the front camera for a live selfie when you and someone else both agree to swap, and optionally to help point you toward them. No images are saved.</string>
+	<string>MeetCute uses the camera for a live selfie when you and someone else both agree to swap, to work out direction when you meet, and to scan an event QR code. No images are saved.</string>
 </dict>
 </plist>

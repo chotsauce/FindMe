@@ -2,6 +2,7 @@ import CoreBluetooth
 import Foundation
 
 enum BLEUUID {
+    /// The open service: everyone not in an event.
     static let service = CBUUID(string: "C1BB67B8-6E19-405E-8384-ED997CF545D1")
     static let rotatingID = CBUUID(string: "9F477C52-2464-434E-9B20-29CD289900A0")
     static let profile = CBUUID(string: "A07EF7F5-72D6-4E8D-9866-BE9306B010BB")
@@ -50,6 +51,14 @@ final class BluetoothService: NSObject, ObservableObject {
     var currentID: () -> Data? = { nil }
     /// Supplies the value of the Profile characteristic.
     var profilePayload: () -> Data? = { nil }
+
+    /// What this phone advertises and scans for. An event has its own, so
+    /// people in it are invisible to everyone outside it. Set while stopped.
+    private var serviceUUID = BLEUUID.service
+
+    func setEventService(_ uuid: UUID?) {
+        serviceUUID = uuid.map { CBUUID(nsuuid: $0) } ?? BLEUUID.service
+    }
 
     @Published private(set) var stateText = "Not started"
     @Published private(set) var isAdvertising = false
@@ -250,7 +259,7 @@ final class BluetoothService: NSObject, ObservableObject {
     private func beginCentralIfPossible() {
         guard wantsRunning, let central, central.state == .poweredOn, !isScanning else { return }
         central.scanForPeripherals(
-            withServices: [BLEUUID.service],
+            withServices: [serviceUUID],
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
         )
         isScanning = true
@@ -386,7 +395,7 @@ final class BluetoothService: NSObject, ObservableObject {
         let handshakeCharacteristic = CBMutableCharacteristic(
             type: BLEUUID.handshake, properties: [.write], value: nil, permissions: [.writeable])
 
-        let service = CBMutableService(type: BLEUUID.service, primary: true)
+        let service = CBMutableService(type: serviceUUID, primary: true)
         service.characteristics = [idCharacteristic, profileCharacteristic, handshakeCharacteristic]
         peripheralManager.removeAllServices()
         peripheralManager.add(service)
@@ -495,7 +504,7 @@ extension BluetoothService: CBCentralManagerDelegate {
             return
         }
         peripheral.delegate = self
-        peripheral.discoverServices([BLEUUID.service])
+        peripheral.discoverServices([serviceUUID])
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -520,7 +529,7 @@ extension BluetoothService: CBCentralManagerDelegate {
 extension BluetoothService: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let link = links[peripheral.identifier] else { return }
-        guard let service = peripheral.services?.first(where: { $0.uuid == BLEUUID.service }) else {
+        guard let service = peripheral.services?.first(where: { $0.uuid == serviceUUID }) else {
             fail(link, reason: "service not found")
             return
         }
@@ -603,7 +612,7 @@ extension BluetoothService: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
         // The other phone turned its toggle off while we were connected.
-        guard invalidatedServices.contains(where: { $0.uuid == BLEUUID.service }),
+        guard invalidatedServices.contains(where: { $0.uuid == serviceUUID }),
               let link = links.removeValue(forKey: peripheral.identifier)
         else { return }
         central?.cancelPeripheralConnection(peripheral)
@@ -634,7 +643,7 @@ extension BluetoothService: CBPeripheralManagerDelegate {
         }
         guard wantsRunning else { return }
         // Service UUID only: no local name, no profile data.
-        peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [BLEUUID.service]])
+        peripheral.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceUUID]])
     }
 
     func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
