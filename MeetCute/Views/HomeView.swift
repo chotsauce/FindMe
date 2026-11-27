@@ -123,17 +123,17 @@ struct PersonRow: View {
                     .foregroundStyle(Color.primary)
                 Text("\(person.gender.label) · \(person.distanceLabel.rawValue)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             Spacer()
             if let status = PersonRow.status(for: wave) {
                 Text(status)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             Image(systemName: "chevron.right")
                 .font(.footnote)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color(.tertiaryLabel))
         }
     }
 

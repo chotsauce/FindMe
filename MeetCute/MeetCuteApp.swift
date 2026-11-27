@@ -23,12 +23,12 @@ struct RootView: View {
             } else if let finding = model.finding {
                 FindingView(context: finding, finder: model.finder)
             } else {
-                NavigationStack {
-                    HomeView()
-                }
-                .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
                     if let waver = model.incomingWaver {
                         IncomingWaveBanner(person: waver)
+                    }
+                    NavigationStack {
+                        HomeView()
                     }
                 }
             }

@@ -46,7 +46,7 @@ jobs:
           mkdir -p docs/screenshots
           for scene in onboarding home-off home-on wave person finding settings debug; do
             xcrun simctl launch "$SIM_UDID" com.example.MeetCute -screenshot "$scene"
-            if [ "$scene" = "wave" ]; then sleep 12; else sleep 6; fi
+            if [ "$scene" = "wave" ]; then sleep 12; else sleep 5; fi
             xcrun simctl io "$SIM_UDID" screenshot "docs/screenshots/$scene.png"
             sips -Z 1400 "docs/screenshots/$scene.png" >/dev/null
             xcrun simctl terminate "$SIM_UDID" com.example.MeetCute || true

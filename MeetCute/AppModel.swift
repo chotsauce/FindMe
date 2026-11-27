@@ -485,7 +485,7 @@ final class AppModel: ObservableObject {
         people = fakes
 
         // One fake person waves after a few seconds so the incoming prompt can be seen.
-        if let waver = fakes.last {
+        if let waver = fakes.last, screenshotScene == nil || screenshotScene == "wave" {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
                 guard let self, self.sessionIsDemo else { return }
                 self.receive(type: .wave, token: nil, from: waver.id)
