@@ -37,6 +37,10 @@ final class AppModel: ObservableObject {
         static let demoMode = "debug.demoMode"
     }
 
+    /// Set by the `-screenshot <scene>` launch argument. Puts the app straight into
+    /// one screen with demo data so the simulator can capture it. Nothing is saved.
+    let screenshotScene: String?
+
     private let defaults: UserDefaults
     private var session: Session?
     private var sessionIsDemo = false
@@ -60,7 +64,16 @@ final class AppModel: ObservableObject {
         #else
         demoMode = defaults.bool(forKey: Keys.demoMode)
         #endif
-        profile = ProfileStore.load(from: defaults)
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flag = arguments.firstIndex(of: "-screenshot"), flag + 1 < arguments.count {
+            screenshotScene = arguments[flag + 1]
+            demoMode = true
+            profile = screenshotScene == "onboarding"
+                ? nil : Profile(firstName: "Alex", gender: .woman, interestedIn: [.man, .nonbinary])
+        } else {
+            screenshotScene = nil
+            profile = ProfileStore.load(from: defaults)
+        }
 
         bluetooth.currentID = { [weak self] in self?.currentRotatingID }
         bluetooth.profilePayload = { [weak self] in
@@ -437,6 +450,15 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: - Demo mode
+
+    /// Called by Home once it is on screen when a screenshot scene was requested.
+    func enterScreenshotScene() {
+        guard let scene = screenshotScene, scene != "onboarding", scene != "home-off" else { return }
+        setOpen(true)
+        if scene == "finding", let first = people.first {
+            startFinding(with: first.id)
+        }
+    }
 
     private func startDemo() {
         guard let me = profile else { return }

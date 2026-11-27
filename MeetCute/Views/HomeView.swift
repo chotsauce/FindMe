@@ -3,6 +3,8 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     @State private var selected: SelectedPerson?
+    @State private var showingSettings = false
+    @State private var showingDebug = false
 
     private struct SelectedPerson: Identifiable {
         let id: UUID
@@ -78,6 +80,22 @@ struct HomeView: View {
         .sheet(item: $selected) { selection in
             PersonSheet(personID: selection.id)
                 .presentationDetents([.medium])
+        }
+        .navigationDestination(isPresented: $showingSettings) {
+            SettingsView()
+        }
+        .navigationDestination(isPresented: $showingDebug) {
+            DebugPanelView(bluetooth: model.bluetooth, finder: model.finder)
+        }
+        .onAppear {
+            guard let scene = model.screenshotScene, !model.isOpen else { return }
+            model.enterScreenshotScene()
+            switch scene {
+            case "person": selected = model.people.first.map { SelectedPerson(id: $0.id) }
+            case "settings": showingSettings = true
+            case "debug": showingDebug = true
+            default: break
+            }
         }
     }
 
