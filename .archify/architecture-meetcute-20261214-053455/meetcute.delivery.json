@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "70832869-628f-4398-b348-8fbf1deebae9",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/user/FindMe/.archify/architecture-meetcute-20261214-053455/candidate.json",
+  "output": "/home/user/FindMe/.archify/architecture-meetcute-20261214-053455/meetcute.html",
+  "specification": {
+    "sha256": "8bb6e0fc409f31ca6431f7c360f3b50bedc2075e76c2db540faf2816acf2ee5e",
+    "bytes": 5404
+  },
+  "artifact": {
+    "sha256": "983f478d4cb3062b3a86c8c73835b3bd5930007ba3f032252e3f45afb1ce6b5e",
+    "bytes": 965540
+  }
+}
