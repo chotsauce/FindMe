@@ -1,0 +1,729 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "9b1a5fcbf07680420ff9584358e7756900cca35b",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/chotsauce/FindMe",
+    "language": "swift",
+    "adapter": "swift-syntax@603.0.2",
+    "adapterRevision": 1,
+    "snapshotId": "06df81baf464eddb8783d53dae83c1d2f327f42470f89088f36943b4542f9a8d"
+  },
+  "rules": [
+    "coupling/import-cycle",
+    "coupling/cycle",
+    "coupling/hub",
+    "coupling/concentration",
+    "coupling/internal-leak",
+    "complexity/function"
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "info": 7,
+    "suppressed": 0
+  },
+  "analysis": {
+    "analyzer": {
+      "name": "@archify/code-analysis",
+      "version": "0.1.0-dev.1"
+    },
+    "language": "swift",
+    "adapter": "swift-syntax@603.0.2",
+    "adapterRevision": 1,
+    "configDigest": "6352ac7c60ad60d648d6bc7c05bf1960a6db7ad20370d972b422f9e8c9d446a2",
+    "ruleVersions": {
+      "complexity/function": 1,
+      "coupling/concentration": 1,
+      "coupling/cycle": 2,
+      "coupling/hub": 1,
+      "coupling/import-cycle": 3,
+      "coupling/internal-leak": 1
+    },
+    "coverage": {
+      "files": 25,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "parseErrors": []
+    }
+  },
+  "diagnostics": [
+    {
+      "id": "COMP-effe87f0a60b",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "AppModel.apply(_:for:) in MeetCute/AppModel.swift has cyclomatic complexity 16 (71 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "MeetCute/AppModel.swift",
+        "function": "AppModel.apply(_:for:)",
+        "line": 698,
+        "endLine": 768
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 16,
+        "nesting": 2,
+        "deepestLine": 721,
+        "length": 71
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/AppModel.swift"
+        ],
+        "lines": [
+          698,
+          768
+        ],
+        "sha256": "5a6864869d45ca2ac537b263064ade856cca86948303d97c07589105ef360826"
+      }
+    },
+    {
+      "id": "COMP-6ab96396f248",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "warning",
+      "confidence": 1,
+      "message": "AppModel.handle(_:from:) in MeetCute/AppModel.swift has cyclomatic complexity 36 (88 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "MeetCute/AppModel.swift",
+        "function": "AppModel.handle(_:from:)",
+        "line": 814,
+        "endLine": 901
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 25,
+          "nesting": 6
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 36,
+        "nesting": 3,
+        "deepestLine": 824,
+        "length": 88
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/AppModel.swift"
+        ],
+        "lines": [
+          814,
+          901
+        ],
+        "sha256": "76f78cdb17201c75ba20b2d3a8870fc70e95d37ff32845e6cef36774a32844f6"
+      }
+    },
+    {
+      "id": "COMP-760a76257c5d",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "AppModel.update(_:_:) in MeetCute/AppModel.swift has cyclomatic complexity 17 (48 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "MeetCute/AppModel.swift",
+        "function": "AppModel.update(_:_:)",
+        "line": 501,
+        "endLine": 548
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 17,
+        "nesting": 2,
+        "deepestLine": 540,
+        "length": 48
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/AppModel.swift"
+        ],
+        "lines": [
+          501,
+          548
+        ],
+        "sha256": "4d5029f86f8318ab04ef998e3ed130b11ff2ad340ffe2b0788d42fc6bd8e0b3a"
+      }
+    },
+    {
+      "id": "COMP-2a24343d7922",
+      "code": "complexity/function",
+      "dimension": "complexity",
+      "severity": "info",
+      "confidence": 1,
+      "message": "HomeView.body.get in MeetCute/Views/HomeView.swift has cyclomatic complexity 15 (113 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+      "subject": {
+        "file": "MeetCute/Views/HomeView.swift",
+        "function": "HomeView.body.get",
+        "line": 16,
+        "endLine": 128
+      },
+      "evidence": {
+        "threshold": {
+          "complexity": 15,
+          "nesting": 5
+        },
+        "thresholds": {
+          "info": {
+            "complexity": 15,
+            "nesting": 5
+          },
+          "warning": {
+            "complexity": 25,
+            "nesting": 6
+          }
+        },
+        "complexity": 15,
+        "nesting": 2,
+        "deepestLine": 71,
+        "length": 113
+      },
+      "supportedFixes": [
+        "start at the deepest nested block: extract it into a named helper with its own tests",
+        "replace long if/elif chains on one value with a lookup table or dispatch",
+        "return early for edge cases so the main path is not nested",
+        "if the branching is inherent, raise the threshold in the analysis config rather than splitting artificially"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/Views/HomeView.swift"
+        ],
+        "lines": [
+          16,
+          128
+        ],
+        "sha256": "29b4ace66be6f4a8d14b9193360fadd4901c4bc4a4dbc69c5b98acd76058ef16"
+      }
+    },
+    {
+      "id": "COUP-91666edb9811",
+      "code": "coupling/cycle",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "2 modules form a structural Swift dependency cycle: MeetCute → MeetCute/Views → MeetCute. Source references do not establish runtime import order or partial initialization.",
+      "subject": {
+        "modules": [
+          "meetcute",
+          "meetcute-views"
+        ]
+      },
+      "evidence": {
+        "kind": "structural",
+        "path": [
+          "meetcute",
+          "meetcute-views"
+        ],
+        "edges": [
+          {
+            "from": "meetcute",
+            "to": "meetcute-views",
+            "weight": 5,
+            "lazy": 0
+          },
+          {
+            "from": "meetcute-views",
+            "to": "meetcute",
+            "weight": 32,
+            "lazy": 0
+          }
+        ],
+        "closingLazyImports": [],
+        "imports": [
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 22,
+            "to": "MeetCute/Views/OnboardingView.swift"
+          },
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 24,
+            "to": "MeetCute/Views/FindingView.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 5,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 6,
+            "to": "MeetCute/Connection.swift"
+          }
+        ],
+        "totalImports": 37,
+        "threshold": null
+      },
+      "supportedFixes": [
+        "move the shared piece both sides need into a new leaf module",
+        "invert one edge by passing the dependency in as a parameter",
+        "review package boundaries and public APIs before moving types"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/AppModel.swift",
+          "MeetCute/BluetoothService.swift",
+          "MeetCute/Connection.swift",
+          "MeetCute/DebugLog.swift",
+          "MeetCute/Event.swift",
+          "MeetCute/FindingService.swift",
+          "MeetCute/Handshake.swift",
+          "MeetCute/LegalText.swift",
+          "MeetCute/MeetCuteApp.swift",
+          "MeetCute/NearbyPerson.swift",
+          "MeetCute/Notifier.swift",
+          "MeetCute/Profile.swift",
+          "MeetCute/ProfileResolver.swift",
+          "MeetCute/SelfieCamera.swift",
+          "MeetCute/SessionKey.swift",
+          "MeetCute/Views/ConnectedView.swift",
+          "MeetCute/Views/DebugPanelView.swift",
+          "MeetCute/Views/EventViews.swift",
+          "MeetCute/Views/FindingView.swift",
+          "MeetCute/Views/HomeView.swift",
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/PersonSheet.swift",
+          "MeetCute/Views/ProfileFields.swift",
+          "MeetCute/Views/SafetyViews.swift",
+          "MeetCute/Views/SettingsView.swift"
+        ],
+        "sha256": "bcc9be055816c6234b1fe3ed02164a9c53abcf4c3a0c3aeda721e63bc8967c23"
+      }
+    },
+    {
+      "id": "COUP-cc728d6f2638",
+      "code": "coupling/import-cycle",
+      "dimension": "coupling",
+      "confidence": 0.7,
+      "severity": "info",
+      "message": "2 Swift files form a structural dependency cycle: MeetCute/Views/OnboardingView.swift → MeetCute/Views/SafetyViews.swift → MeetCute/Views/OnboardingView.swift. Files of one Swift module compile together; names written in source are compile-time relationships, not runtime imports or initialization order.",
+      "subject": {
+        "files": [
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/SafetyViews.swift"
+        ]
+      },
+      "evidence": {
+        "kind": "structural",
+        "risk": {
+          "loading": "not-assessed",
+          "coupling": "present",
+          "loadingNote": "Swift source dependencies do not imply runtime loading order or partial initialization."
+        },
+        "path": [
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/SafetyViews.swift"
+        ],
+        "pathImports": [
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "to": "MeetCute/Views/SafetyViews.swift",
+            "line": 217
+          },
+          {
+            "file": "MeetCute/Views/SafetyViews.swift",
+            "to": "MeetCute/Views/OnboardingView.swift",
+            "line": 7
+          }
+        ],
+        "imports": [
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "to": "MeetCute/Views/SafetyViews.swift",
+            "line": 217,
+            "kind": "static"
+          },
+          {
+            "file": "MeetCute/Views/SafetyViews.swift",
+            "to": "MeetCute/Views/OnboardingView.swift",
+            "line": 7,
+            "kind": "static"
+          }
+        ],
+        "totalImports": 2,
+        "lazyImports": 0,
+        "threshold": null
+      },
+      "supportedFixes": [
+        "review whether the mutual source dependency is intentional",
+        "extract a shared interface or value type if it separates responsibilities",
+        "preserve public APIs and initialization behavior when changing dependencies"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/SafetyViews.swift"
+        ],
+        "sha256": "874c062747ca7d28c87eaa707f560ba7f3c8dfd3e3cbe666610bc3b4052afb91"
+      }
+    },
+    {
+      "id": "COUP-4823c58a0166",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "MeetCute has no entry file: 1 module imports 10 of its 15 files directly (32 imports).",
+      "subject": {
+        "module": "meetcute"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "MeetCute/AppModel.swift",
+          "MeetCute/BluetoothService.swift",
+          "MeetCute/Connection.swift",
+          "MeetCute/DebugLog.swift",
+          "MeetCute/Event.swift",
+          "MeetCute/FindingService.swift",
+          "MeetCute/LegalText.swift",
+          "MeetCute/NearbyPerson.swift",
+          "MeetCute/Profile.swift",
+          "MeetCute/SelfieCamera.swift"
+        ],
+        "moduleFiles": 15,
+        "consumers": [
+          "meetcute-views"
+        ],
+        "viaEntry": 0,
+        "totalImports": 32,
+        "files": [
+          "MeetCute/Views/ConnectedView.swift",
+          "MeetCute/Views/DebugPanelView.swift",
+          "MeetCute/Views/EventViews.swift",
+          "MeetCute/Views/FindingView.swift",
+          "MeetCute/Views/HomeView.swift",
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/PersonSheet.swift",
+          "MeetCute/Views/ProfileFields.swift",
+          "MeetCute/Views/SettingsView.swift"
+        ],
+        "imports": [
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 5,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 6,
+            "to": "MeetCute/Connection.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 187,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 208,
+            "to": "MeetCute/SelfieCamera.swift"
+          },
+          {
+            "file": "MeetCute/Views/ConnectedView.swift",
+            "line": 214,
+            "to": "MeetCute/SelfieCamera.swift"
+          },
+          {
+            "file": "MeetCute/Views/DebugPanelView.swift",
+            "line": 4,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/DebugPanelView.swift",
+            "line": 5,
+            "to": "MeetCute/BluetoothService.swift"
+          },
+          {
+            "file": "MeetCute/Views/DebugPanelView.swift",
+            "line": 6,
+            "to": "MeetCute/FindingService.swift"
+          },
+          {
+            "file": "MeetCute/Views/DebugPanelView.swift",
+            "line": 7,
+            "to": "MeetCute/DebugLog.swift"
+          },
+          {
+            "file": "MeetCute/Views/DebugPanelView.swift",
+            "line": 67,
+            "to": "MeetCute/BluetoothService.swift"
+          },
+          {
+            "file": "MeetCute/Views/EventViews.swift",
+            "line": 6,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/EventViews.swift",
+            "line": 21,
+            "to": "MeetCute/Event.swift"
+          },
+          {
+            "file": "MeetCute/Views/EventViews.swift",
+            "line": 75,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/EventViews.swift",
+            "line": 132,
+            "to": "MeetCute/Event.swift"
+          },
+          {
+            "file": "MeetCute/Views/FindingView.swift",
+            "line": 19,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/FindingView.swift",
+            "line": 20,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/FindingView.swift",
+            "line": 21,
+            "to": "MeetCute/FindingService.swift"
+          },
+          {
+            "file": "MeetCute/Views/HomeView.swift",
+            "line": 4,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/HomeView.swift",
+            "line": 156,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/HomeView.swift",
+            "line": 195,
+            "to": "MeetCute/NearbyPerson.swift"
+          },
+          {
+            "file": "MeetCute/Views/HomeView.swift",
+            "line": 196,
+            "to": "MeetCute/NearbyPerson.swift"
+          },
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "line": 5,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "line": 18,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "line": 167,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/OnboardingView.swift",
+            "line": 217,
+            "to": "MeetCute/LegalText.swift"
+          },
+          {
+            "file": "MeetCute/Views/PersonSheet.swift",
+            "line": 4,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/ProfileFields.swift",
+            "line": 6,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/ProfileFields.swift",
+            "line": 55,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/SettingsView.swift",
+            "line": 4,
+            "to": "MeetCute/AppModel.swift"
+          },
+          {
+            "file": "MeetCute/Views/SettingsView.swift",
+            "line": 51,
+            "to": "MeetCute/LegalText.swift"
+          },
+          {
+            "file": "MeetCute/Views/SettingsView.swift",
+            "line": 129,
+            "to": "MeetCute/Profile.swift"
+          },
+          {
+            "file": "MeetCute/Views/SettingsView.swift",
+            "line": 133,
+            "to": "MeetCute/Profile.swift"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to MeetCute that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/AppModel.swift",
+          "MeetCute/BluetoothService.swift",
+          "MeetCute/Connection.swift",
+          "MeetCute/DebugLog.swift",
+          "MeetCute/Event.swift",
+          "MeetCute/FindingService.swift",
+          "MeetCute/LegalText.swift",
+          "MeetCute/NearbyPerson.swift",
+          "MeetCute/Profile.swift",
+          "MeetCute/SelfieCamera.swift",
+          "MeetCute/Views/ConnectedView.swift",
+          "MeetCute/Views/DebugPanelView.swift",
+          "MeetCute/Views/EventViews.swift",
+          "MeetCute/Views/FindingView.swift",
+          "MeetCute/Views/HomeView.swift",
+          "MeetCute/Views/OnboardingView.swift",
+          "MeetCute/Views/PersonSheet.swift",
+          "MeetCute/Views/ProfileFields.swift",
+          "MeetCute/Views/SettingsView.swift"
+        ],
+        "sha256": "c7418daa8f1de96a2bef7152f7348fe7033f16c36498b00596e6486aeb70d87b"
+      }
+    },
+    {
+      "id": "COUP-880a73d38be0",
+      "code": "coupling/internal-leak",
+      "dimension": "coupling",
+      "severity": "info",
+      "confidence": 1,
+      "message": "MeetCute/Views has no entry file: 1 module imports 4 of its 10 files directly (5 imports).",
+      "subject": {
+        "module": "meetcute-views"
+      },
+      "evidence": {
+        "entries": [],
+        "entrySource": "none",
+        "internalFiles": [
+          "MeetCute/Views/ConnectedView.swift",
+          "MeetCute/Views/FindingView.swift",
+          "MeetCute/Views/HomeView.swift",
+          "MeetCute/Views/OnboardingView.swift"
+        ],
+        "moduleFiles": 10,
+        "consumers": [
+          "meetcute"
+        ],
+        "viaEntry": 0,
+        "totalImports": 5,
+        "files": [
+          "MeetCute/MeetCuteApp.swift"
+        ],
+        "imports": [
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 22,
+            "to": "MeetCute/Views/OnboardingView.swift"
+          },
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 24,
+            "to": "MeetCute/Views/FindingView.swift"
+          },
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 26,
+            "to": "MeetCute/Views/ConnectedView.swift"
+          },
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 30,
+            "to": "MeetCute/Views/HomeView.swift"
+          },
+          {
+            "file": "MeetCute/MeetCuteApp.swift",
+            "line": 33,
+            "to": "MeetCute/Views/HomeView.swift"
+          }
+        ],
+        "threshold": {
+          "minFiles": 3
+        }
+      },
+      "supportedFixes": [
+        "add an entry file to MeetCute/Views that re-exports what other modules use, and import from it",
+        "if deep imports are the project convention, set rules.coupling.internalLeak.entries or ignore the rule in the analysis config"
+      ],
+      "evidenceDigest": {
+        "files": [
+          "MeetCute/MeetCuteApp.swift",
+          "MeetCute/Views/ConnectedView.swift",
+          "MeetCute/Views/FindingView.swift",
+          "MeetCute/Views/HomeView.swift",
+          "MeetCute/Views/OnboardingView.swift"
+        ],
+        "sha256": "f31f6c5e05307b28034b25e81c8c19d02c11f29e720ce7a432649dc755873ef1"
+      }
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "revision": null,
+    "baseRevision": "9b1a5fcbf07680420ff9584358e7756900cca35b",
+    "sourceKind": "working-tree",
+    "root": ".",
+    "url": "https://github.com/chotsauce/FindMe",
+    "language": "swift",
+    "adapter": "swift-syntax@603.0.2",
+    "adapterRevision": 1,
+    "snapshotId": "06df81baf464eddb8783d53dae83c1d2f327f42470f89088f36943b4542f9a8d"
+  },
+  "grouping": {
+    "depth": 2,
+    "packageBoundaries": true,
+    "groups": []
+  },
+  "excluded": {
+    "roles": [
+      "generated",
+      "test"
+    ],
+    "files": 1
+  },
+  "modules": [
+    {
+      "id": "meetcute",
+      "label": "MeetCute",
+      "path": "MeetCute",
+      "files": 15,
+      "loc": 2868,
+      "fanIn": 1,
+      "fanOut": 1,
+      "instability": 0.5,
+      "entry": [
+        "MeetCute/AppModel.swift",
+        "MeetCute/Profile.swift",
+        "MeetCute/BluetoothService.swift"
+      ]
+    },
+    {
+      "id": "meetcute-views",
+      "label": "MeetCute/Views",
+      "path": "MeetCute/Views",
+      "files": 10,
+      "loc": 1929,
+      "fanIn": 1,
+      "fanOut": 1,
+      "instability": 0.5,
+      "entry": [
+        "MeetCute/Views/HomeView.swift",
+        "MeetCute/Views/ConnectedView.swift",
+        "MeetCute/Views/FindingView.swift"
+      ]
+    }
+  ],
+  "fileModules": {
+    "MeetCute/AppModel.swift": "meetcute",
+    "MeetCute/BluetoothService.swift": "meetcute",
+    "MeetCute/Connection.swift": "meetcute",
+    "MeetCute/DebugLog.swift": "meetcute",
+    "MeetCute/Event.swift": "meetcute",
+    "MeetCute/FindingService.swift": "meetcute",
+    "MeetCute/Handshake.swift": "meetcute",
+    "MeetCute/LegalText.swift": "meetcute",
+    "MeetCute/MeetCuteApp.swift": "meetcute",
+    "MeetCute/NearbyPerson.swift": "meetcute",
+    "MeetCute/Notifier.swift": "meetcute",
+    "MeetCute/Profile.swift": "meetcute",
+    "MeetCute/ProfileResolver.swift": "meetcute",
+    "MeetCute/SelfieCamera.swift": "meetcute",
+    "MeetCute/SessionKey.swift": "meetcute",
+    "MeetCute/Views/ConnectedView.swift": "meetcute-views",
+    "MeetCute/Views/DebugPanelView.swift": "meetcute-views",
+    "MeetCute/Views/EventViews.swift": "meetcute-views",
+    "MeetCute/Views/FindingView.swift": "meetcute-views",
+    "MeetCute/Views/HomeView.swift": "meetcute-views",
+    "MeetCute/Views/OnboardingView.swift": "meetcute-views",
+    "MeetCute/Views/PersonSheet.swift": "meetcute-views",
+    "MeetCute/Views/ProfileFields.swift": "meetcute-views",
+    "MeetCute/Views/SafetyViews.swift": "meetcute-views",
+    "MeetCute/Views/SettingsView.swift": "meetcute-views"
+  },
+  "edges": [
+    {
+      "from": "meetcute",
+      "to": "meetcute-views",
+      "weight": 5,
+      "kinds": {
+        "eager": 0,
+        "static": 5
+      },
+      "evidence": [
+        {
+          "file": "MeetCute/MeetCuteApp.swift",
+          "line": 22,
+          "to": "MeetCute/Views/OnboardingView.swift"
+        },
+        {
+          "file": "MeetCute/MeetCuteApp.swift",
+          "line": 24,
+          "to": "MeetCute/Views/FindingView.swift"
+        },
+        {
+          "file": "MeetCute/MeetCuteApp.swift",
+          "line": 26,
+          "to": "MeetCute/Views/ConnectedView.swift"
+        },
+        {
+          "file": "MeetCute/MeetCuteApp.swift",
+          "line": 30,
+          "to": "MeetCute/Views/HomeView.swift"
+        },
+        {
+          "file": "MeetCute/MeetCuteApp.swift",
+          "line": 33,
+          "to": "MeetCute/Views/HomeView.swift"
+        }
+      ]
+    },
+    {
+      "from": "meetcute-views",
+      "to": "meetcute",
+      "weight": 32,
+      "kinds": {
+        "eager": 0,
+        "static": 32
+      },
+      "evidence": [
+        {
+          "file": "MeetCute/Views/ConnectedView.swift",
+          "line": 5,
+          "to": "MeetCute/AppModel.swift"
+        },
+        {
+          "file": "MeetCute/Views/ConnectedView.swift",
+          "line": 6,
+          "to": "MeetCute/Connection.swift"
+        },
+        {
+          "file": "MeetCute/Views/ConnectedView.swift",
+          "line": 187,
+          "to": "MeetCute/AppModel.swift"
+        },
+        {
+          "file": "MeetCute/Views/ConnectedView.swift",
+          "line": 208,
+          "to": "MeetCute/SelfieCamera.swift"
+        },
+        {
+          "file": "MeetCute/Views/ConnectedView.swift",
+          "line": 214,
+          "to": "MeetCute/SelfieCamera.swift"
+        }
+      ]
+    }
+  ],
+  "unresolved": {
+    "external": 43,
+    "outside": 0,
+    "unknown": 0,
+    "opaque": 0
+  }
+}

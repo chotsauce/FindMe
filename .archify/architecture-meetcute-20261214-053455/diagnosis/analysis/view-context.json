@@ -1,0 +1,392 @@
+{
+  "schema_version": 1,
+  "mode": "diagram",
+  "ir": {
+    "schema_version": 1,
+    "diagram_type": "architecture",
+    "meta": {
+      "title": "MeetCute iOS App Architecture",
+      "locale": "en",
+      "output": ".archify/architecture-meetcute-20261214-053455/meetcute.html",
+      "quality_profile": "showcase",
+      "repository": {
+        "url": "https://github.com/chotsauce/FindMe",
+        "revision": "28b7c25488b6873bc3bebeade00239a9153aff38"
+      }
+    },
+    "layout": {
+      "mode": "auto"
+    },
+    "components": [
+      {
+        "id": "views",
+        "type": "frontend",
+        "label": "SwiftUI Screens",
+        "sublabel": "Onboarding, Home, Connected, Finding",
+        "sources": [
+          {
+            "path": "MeetCute/MeetCuteApp.swift",
+            "line": 15,
+            "end_line": 36
+          },
+          {
+            "path": "MeetCute/Views/FindingView.swift",
+            "line": 18,
+            "end_line": 21
+          }
+        ]
+      },
+      {
+        "id": "selfie",
+        "type": "frontend",
+        "label": "SelfieCamera",
+        "sublabel": "ARKit face-tracked capture",
+        "tag": "never on disk",
+        "sources": [
+          {
+            "path": "MeetCute/SelfieCamera.swift",
+            "line": 33,
+            "end_line": 45
+          },
+          {
+            "path": "MeetCute/Views/ConnectedView.swift",
+            "line": 205,
+            "end_line": 208
+          }
+        ]
+      },
+      {
+        "id": "model",
+        "type": "backend",
+        "label": "AppModel",
+        "sublabel": "session, waves, exchanges",
+        "sources": [
+          {
+            "path": "MeetCute/AppModel.swift",
+            "line": 240,
+            "end_line": 248
+          },
+          {
+            "path": "MeetCute/AppModel.swift",
+            "line": 453,
+            "end_line": 471
+          },
+          {
+            "path": "MeetCute/AppModel.swift",
+            "line": 624,
+            "end_line": 638
+          }
+        ]
+      },
+      {
+        "id": "session",
+        "type": "security",
+        "label": "Session Keys",
+        "sublabel": "Curve25519 + rotating ID",
+        "tag": "memory only",
+        "sources": [
+          {
+            "path": "MeetCute/SessionKey.swift",
+            "line": 5,
+            "end_line": 18
+          },
+          {
+            "path": "MeetCute/SessionKey.swift",
+            "line": 26,
+            "end_line": 41
+          }
+        ]
+      },
+      {
+        "id": "envelope",
+        "type": "security",
+        "label": "SecureEnvelope",
+        "sublabel": "ChaChaPoly sealed messages",
+        "sources": [
+          {
+            "path": "MeetCute/Handshake.swift",
+            "line": 53,
+            "end_line": 86
+          }
+        ]
+      },
+      {
+        "id": "resolver",
+        "type": "backend",
+        "label": "LocalResolver",
+        "sublabel": "two-way compatibility filter",
+        "sources": [
+          {
+            "path": "MeetCute/ProfileResolver.swift",
+            "line": 19,
+            "end_line": 41
+          },
+          {
+            "path": "MeetCute/Profile.swift",
+            "line": 84,
+            "end_line": 90
+          }
+        ]
+      },
+      {
+        "id": "bluetooth",
+        "type": "messagebus",
+        "label": "BluetoothService",
+        "sublabel": "BLE advertise, scan, GATT",
+        "sources": [
+          {
+            "path": "MeetCute/BluetoothService.swift",
+            "line": 259,
+            "end_line": 265
+          },
+          {
+            "path": "MeetCute/BluetoothService.swift",
+            "line": 644,
+            "end_line": 646
+          },
+          {
+            "path": "MeetCute/BluetoothService.swift",
+            "line": 224,
+            "end_line": 226
+          }
+        ]
+      },
+      {
+        "id": "finder",
+        "type": "backend",
+        "label": "FindingService",
+        "sublabel": "UWB distance + direction",
+        "sources": [
+          {
+            "path": "MeetCute/FindingService.swift",
+            "line": 59,
+            "end_line": 70
+          },
+          {
+            "path": "MeetCute/FindingService.swift",
+            "line": 88,
+            "end_line": 110
+          }
+        ]
+      },
+      {
+        "id": "notifier",
+        "type": "backend",
+        "label": "Notifier",
+        "sublabel": "local notifications only",
+        "sources": [
+          {
+            "path": "MeetCute/Notifier.swift",
+            "line": 4,
+            "end_line": 32
+          }
+        ]
+      },
+      {
+        "id": "store",
+        "type": "database",
+        "label": "UserDefaults",
+        "sublabel": "profile, event, settings",
+        "sources": [
+          {
+            "path": "MeetCute/Profile.swift",
+            "line": 92,
+            "end_line": 109
+          },
+          {
+            "path": "MeetCute/AppModel.swift",
+            "line": 183,
+            "end_line": 189
+          }
+        ]
+      },
+      {
+        "id": "peer",
+        "type": "external",
+        "label": "Other iPhone",
+        "sublabel": "same app, nearby"
+      }
+    ],
+    "boundaries": [
+      {
+        "kind": "region",
+        "label": "This iPhone: MeetCute app",
+        "wraps": [
+          "views",
+          "selfie",
+          "model",
+          "session",
+          "envelope",
+          "resolver",
+          "bluetooth",
+          "finder",
+          "notifier",
+          "store"
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "id": "views-model",
+        "from": "views",
+        "to": "model",
+        "label": "user actions",
+        "variant": "emphasis"
+      },
+      {
+        "id": "views-selfie",
+        "from": "views",
+        "to": "selfie",
+        "label": "capture"
+      },
+      {
+        "id": "model-session",
+        "from": "model",
+        "to": "session",
+        "label": "new per toggle",
+        "variant": "security"
+      },
+      {
+        "id": "model-envelope",
+        "from": "model",
+        "to": "envelope",
+        "label": "seal / open",
+        "variant": "security"
+      },
+      {
+        "id": "model-bluetooth",
+        "from": "model",
+        "to": "bluetooth",
+        "label": "send envelope",
+        "variant": "emphasis"
+      },
+      {
+        "id": "model-resolver",
+        "from": "model",
+        "to": "resolver",
+        "label": "resolve peer"
+      },
+      {
+        "id": "resolver-bluetooth",
+        "from": "resolver",
+        "to": "bluetooth",
+        "label": "cached profile"
+      },
+      {
+        "id": "model-finder",
+        "from": "model",
+        "to": "finder",
+        "label": "start + token"
+      },
+      {
+        "id": "model-notifier",
+        "from": "model",
+        "to": "notifier",
+        "label": "post if away",
+        "variant": "dashed"
+      },
+      {
+        "id": "model-store",
+        "from": "model",
+        "to": "store",
+        "label": "load / save"
+      },
+      {
+        "id": "bluetooth-peer",
+        "from": "bluetooth",
+        "to": "peer",
+        "label": "BLE GATT",
+        "variant": "emphasis"
+      },
+      {
+        "id": "finder-peer",
+        "from": "finder",
+        "to": "peer",
+        "label": "UWB ranging"
+      }
+    ],
+    "cards": [
+      {
+        "dot": "cyan",
+        "title": "No server",
+        "items": [
+          "Phones talk directly over Bluetooth LE and UWB",
+          "Notifications are local, not push",
+          "LocalResolver is a protocol seam for a future server"
+        ]
+      },
+      {
+        "dot": "rose",
+        "title": "Privacy",
+        "items": [
+          "Session keys exist only while the toggle is on",
+          "Waves, bios, selfies and UWB tokens travel in sealed envelopes",
+          "The profile characteristic is read before the filter runs"
+        ]
+      },
+      {
+        "dot": "emerald",
+        "title": "Events",
+        "items": [
+          "An event code hashes to its own BLE service UUID",
+          "Guests only discover other guests",
+          "Events lapse after 24 hours"
+        ]
+      }
+    ]
+  },
+  "map": null,
+  "inputs": {
+    "graphSha256": "46e085d547e106e4020db827ce0e26f1873ad409b00379cb05cfc13d6a757bac",
+    "findingsSha256": "2a9af276659e6805859589b476fa2bef3a2bc66203135d1d99d0c1af6c60d4b4"
+  },
+  "run": {
+    "locale": "en",
+    "openAnalysis": true,
+    "resume": {
+      "command": "node /home/user/tt-a1i/archify/archify/bin/archify.mjs start /home/user/FindMe --ir /home/user/FindMe/.archify/architecture-meetcute-20261214-053455/candidate.json --out /home/user/FindMe/.archify/architecture-meetcute-20261214-053455/diagnosis --locale en --language swift --baseline /home/user/FindMe/.archify/architecture-meetcute-20261214-053455/diagnosis/baseline.json --quality showcase",
+      "shell": "POSIX sh"
+    },
+    "suppressed": [],
+    "exclude": [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/target/**/*.java",
+      "**/target/**/*.kt",
+      "**/coverage/**",
+      "**/*.d.ts",
+      "**/venv/**",
+      "**/venv-*/**",
+      "**/.venv/**",
+      "**/site-packages/**",
+      "**/__pycache__/**",
+      "**/.pytest_cache/**",
+      "**/.git/**",
+      "**/_archive/**"
+    ],
+    "otherLanguages": [
+      {
+        "adapter": "ts",
+        "files": 358
+      },
+      {
+        "adapter": "py",
+        "files": 1
+      },
+      {
+        "adapter": "java",
+        "files": 1
+      },
+      {
+        "adapter": "go",
+        "files": 1
+      },
+      {
+        "adapter": "rust",
+        "files": 1
+      }
+    ],
+    "boundaries": null
+  }
+}

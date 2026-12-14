@@ -1,0 +1,493 @@
+{
+  "verdict": "attention",
+  "counts": {
+    "findings": 8,
+    "error": 0,
+    "warning": 1,
+    "info": 7,
+    "accepted": 0,
+    "acceptedErrors": 0,
+    "offDiagram": 0
+  },
+  "review": null,
+  "groups": [
+    {
+      "code": "complexity/function",
+      "severity": "warning",
+      "count": 4,
+      "ids": [
+        "COMP-6ab96396f248",
+        "COMP-760a76257c5d",
+        "COMP-effe87f0a60b",
+        "COMP-2a24343d7922"
+      ]
+    },
+    {
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "count": 2,
+      "ids": [
+        "COUP-4823c58a0166",
+        "COUP-880a73d38be0"
+      ]
+    },
+    {
+      "code": "coupling/cycle",
+      "severity": "info",
+      "count": 1,
+      "ids": [
+        "COUP-91666edb9811"
+      ]
+    },
+    {
+      "code": "coupling/import-cycle",
+      "severity": "info",
+      "count": 1,
+      "ids": [
+        "COUP-cc728d6f2638"
+      ]
+    }
+  ],
+  "priorities": [
+    "COMP-6ab96396f248",
+    "COUP-91666edb9811",
+    "COMP-760a76257c5d"
+  ],
+  "investigation": {
+    "leads": [
+      {
+        "id": "COMP-6ab96396f248",
+        "code": "complexity/function",
+        "severity": "warning",
+        "message": "AppModel.handle(_:from:) in MeetCute/AppModel.swift has cyclomatic complexity 36 (88 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "MeetCute/AppModel.swift:814",
+        "symbol": "AppModel.handle(_:from:)",
+        "impact": {
+          "modules": 1,
+          "size": 36,
+          "fanIn": 1,
+          "files": 15
+        }
+      },
+      {
+        "id": "COUP-91666edb9811",
+        "code": "coupling/cycle",
+        "severity": "info",
+        "message": "2 modules form a structural Swift dependency cycle: MeetCute → MeetCute/Views → MeetCute. Source references do not establish runtime import order or partial initialization.",
+        "where": "MeetCute/MeetCuteApp.swift:22",
+        "symbol": null,
+        "impact": {
+          "modules": 2,
+          "size": 0,
+          "fanIn": 2,
+          "files": 25
+        }
+      },
+      {
+        "id": "COMP-760a76257c5d",
+        "code": "complexity/function",
+        "severity": "info",
+        "message": "AppModel.update(_:_:) in MeetCute/AppModel.swift has cyclomatic complexity 17 (48 lines). More independent paths make it harder to read and to test fully; this is a maintenance signal, not a defect.",
+        "where": "MeetCute/AppModel.swift:501",
+        "symbol": "AppModel.update(_:_:)",
+        "impact": {
+          "modules": 1,
+          "size": 17,
+          "fanIn": 1,
+          "files": 15
+        }
+      }
+    ],
+    "architecture": {
+      "modules": 2,
+      "edges": 2,
+      "hotspots": [
+        {
+          "id": "meetcute",
+          "path": "MeetCute",
+          "files": 15,
+          "loc": 2868,
+          "fanIn": 1,
+          "fanOut": 1,
+          "instability": 0.5,
+          "entry": [
+            "MeetCute/AppModel.swift",
+            "MeetCute/Profile.swift",
+            "MeetCute/BluetoothService.swift"
+          ],
+          "readingWeight": 5736
+        },
+        {
+          "id": "meetcute-views",
+          "path": "MeetCute/Views",
+          "files": 10,
+          "loc": 1929,
+          "fanIn": 1,
+          "fanOut": 1,
+          "instability": 0.5,
+          "entry": [
+            "MeetCute/Views/HomeView.swift",
+            "MeetCute/Views/ConnectedView.swift",
+            "MeetCute/Views/FindingView.swift"
+          ],
+          "readingWeight": 3858
+        }
+      ],
+      "hotspotRanking": "Connected modules ordered by loc * (1 + log2(1 + fanIn)), then fanIn, fanOut and id. A bounded reading order, not inferred business importance, defect severity or refactoring advice.",
+      "strongestEdges": [
+        {
+          "from": "meetcute-views",
+          "to": "meetcute",
+          "weight": 32,
+          "sample": "MeetCute/Views/ConnectedView.swift:5"
+        },
+        {
+          "from": "meetcute",
+          "to": "meetcute-views",
+          "weight": 5,
+          "sample": "MeetCute/MeetCuteApp.swift:22"
+        }
+      ],
+      "structuralSignals": [
+        {
+          "id": "COUP-4823c58a0166",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "MeetCute has no entry file: 1 module imports 10 of its 15 files directly (32 imports).",
+          "where": "MeetCute/Views/ConnectedView.swift:5",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 15
+          }
+        },
+        {
+          "id": "COUP-cc728d6f2638",
+          "code": "coupling/import-cycle",
+          "severity": "info",
+          "message": "2 Swift files form a structural dependency cycle: MeetCute/Views/OnboardingView.swift → MeetCute/Views/SafetyViews.swift → MeetCute/Views/OnboardingView.swift. Files of one Swift module compile together; names written in source are compile-time relationships, not runtime imports or initialization order.",
+          "where": "MeetCute/Views/OnboardingView.swift:217",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 2
+          }
+        },
+        {
+          "id": "COUP-880a73d38be0",
+          "code": "coupling/internal-leak",
+          "severity": "info",
+          "message": "MeetCute/Views has no entry file: 1 module imports 4 of its 10 files directly (5 imports).",
+          "where": "MeetCute/MeetCuteApp.swift:22",
+          "impact": {
+            "modules": 1,
+            "size": 0,
+            "fanIn": 1,
+            "files": 10
+          }
+        }
+      ]
+    }
+  },
+  "findings": [
+    {
+      "id": "COMP-6ab96396f248",
+      "code": "complexity/function",
+      "severity": "warning",
+      "componentIds": [
+        "views",
+        "selfie",
+        "model",
+        "session",
+        "envelope",
+        "resolver",
+        "bluetooth",
+        "finder",
+        "notifier",
+        "store"
+      ],
+      "moduleIds": [
+        "meetcute"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 36,
+        "fanIn": 1,
+        "files": 15
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-91666edb9811",
+      "code": "coupling/cycle",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie",
+        "model",
+        "session",
+        "envelope",
+        "resolver",
+        "bluetooth",
+        "finder",
+        "notifier",
+        "store"
+      ],
+      "moduleIds": [
+        "meetcute",
+        "meetcute-views"
+      ],
+      "impact": {
+        "modules": 2,
+        "size": 0,
+        "fanIn": 2,
+        "files": 25
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-760a76257c5d",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie",
+        "model",
+        "session",
+        "envelope",
+        "resolver",
+        "bluetooth",
+        "finder",
+        "notifier",
+        "store"
+      ],
+      "moduleIds": [
+        "meetcute"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 17,
+        "fanIn": 1,
+        "files": 15
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-effe87f0a60b",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie",
+        "model",
+        "session",
+        "envelope",
+        "resolver",
+        "bluetooth",
+        "finder",
+        "notifier",
+        "store"
+      ],
+      "moduleIds": [
+        "meetcute"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 16,
+        "fanIn": 1,
+        "files": 15
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COMP-2a24343d7922",
+      "code": "complexity/function",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie"
+      ],
+      "moduleIds": [
+        "meetcute-views"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 15,
+        "fanIn": 1,
+        "files": 10
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-4823c58a0166",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie",
+        "model",
+        "session",
+        "envelope",
+        "resolver",
+        "bluetooth",
+        "finder",
+        "notifier",
+        "store"
+      ],
+      "moduleIds": [
+        "meetcute"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 15
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-880a73d38be0",
+      "code": "coupling/internal-leak",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie"
+      ],
+      "moduleIds": [
+        "meetcute-views"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 10
+      },
+      "relatedIds": [],
+      "status": "open"
+    },
+    {
+      "id": "COUP-cc728d6f2638",
+      "code": "coupling/import-cycle",
+      "severity": "info",
+      "componentIds": [
+        "views",
+        "selfie"
+      ],
+      "moduleIds": [
+        "meetcute-views"
+      ],
+      "impact": {
+        "modules": 1,
+        "size": 0,
+        "fanIn": 1,
+        "files": 2
+      },
+      "relatedIds": [],
+      "status": "open"
+    }
+  ],
+  "coverage": {
+    "language": "swift",
+    "adapter": "swift-syntax@603.0.2",
+    "files": {
+      "analyzed": 25,
+      "excludedByRole": 1,
+      "excludedRoles": [
+        "generated",
+        "test"
+      ],
+      "excludePatterns": [
+        "**/node_modules/**",
+        "**/dist/**",
+        "**/build/**",
+        "**/target/**/*.java",
+        "**/target/**/*.kt",
+        "**/coverage/**",
+        "**/*.d.ts",
+        "**/venv/**",
+        "**/venv-*/**",
+        "**/.venv/**",
+        "**/site-packages/**",
+        "**/__pycache__/**",
+        "**/.pytest_cache/**",
+        "**/.git/**",
+        "**/_archive/**"
+      ],
+      "parseErrors": []
+    },
+    "otherLanguages": [
+      {
+        "adapter": "ts",
+        "files": 358
+      },
+      {
+        "adapter": "py",
+        "files": 1
+      },
+      {
+        "adapter": "java",
+        "files": 1
+      },
+      {
+        "adapter": "go",
+        "files": 1
+      },
+      {
+        "adapter": "rust",
+        "files": 1
+      }
+    ],
+    "unresolved": {
+      "external": 43,
+      "outside": 0,
+      "unknown": 0,
+      "opaque": 0
+    },
+    "rules": {
+      "run": [
+        "coupling/import-cycle",
+        "coupling/cycle",
+        "coupling/hub",
+        "coupling/concentration",
+        "coupling/internal-leak",
+        "complexity/function"
+      ],
+      "suppressed": []
+    },
+    "unmappedModules": [],
+    "ambiguousModules": [
+      {
+        "id": "meetcute",
+        "components": [
+          "bluetooth",
+          "envelope",
+          "finder",
+          "model",
+          "notifier",
+          "resolver",
+          "selfie",
+          "session",
+          "store",
+          "views"
+        ]
+      },
+      {
+        "id": "meetcute-views",
+        "components": [
+          "selfie",
+          "views"
+        ]
+      }
+    ],
+    "boundaries": null,
+    "duplicates": null
+  }
+}
